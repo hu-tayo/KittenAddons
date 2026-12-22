@@ -1,0 +1,50 @@
+package dev.hyperionoverlay;
+
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+
+final class HitCounterHud {
+    record Bounds(int x, int y, int width, int height) {
+        boolean contains(double mouseX, double mouseY) {
+            return mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + height;
+        }
+    }
+
+    private HitCounterHud() {}
+
+    static void extract(GuiGraphicsExtractor graphics, DeltaTracker delta) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!HyperionOverlayClient.config.hitCounter || mc.gui.screen() instanceof HitCounterEditor) return;
+        int count = HitPreview.count(mc);
+        if (count > 0) draw(graphics, mc.font, count + " mobs");
+    }
+
+    static Bounds bounds(Font font, String text, int width, int height) {
+        OverlayConfig config = HyperionOverlayClient.config;
+        return bounds(font, text, width, height, config.counterX, config.counterY, config.counterScale);
+    }
+
+    static Bounds bounds(Font font, String text, int width, int height, double posX, double posY, double scale) {
+        int textWidth = (int) Math.ceil(font.width(text) * scale) + 1;
+        int textHeight = (int) Math.ceil(font.lineHeight * scale) + 1;
+        int x = Math.clamp((int) Math.round(posX * width), 0, Math.max(0, width - textWidth));
+        int y = Math.clamp((int) Math.round(posY * height - textHeight / 2.0), 0, Math.max(0, height - textHeight));
+        return new Bounds(x, y, textWidth, textHeight);
+    }
+
+    static void draw(GuiGraphicsExtractor graphics, Font font, String text) {
+        Bounds bounds = bounds(font, text, graphics.guiWidth(), graphics.guiHeight());
+        float scale = (float) HyperionOverlayClient.config.counterScale;
+        var pose = graphics.pose();
+        pose.pushMatrix();
+        try {
+            pose.translate(bounds.x, bounds.y);
+            pose.scale(scale, scale);
+            graphics.text(font, text, 0, 0, 0xFFFFFFFF, true);
+        } finally {
+            pose.popMatrix();
+        }
+    }
+}

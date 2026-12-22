@@ -1,0 +1,139 @@
+package dev.hyperionoverlay;
+
+import java.util.Locale;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+
+final class HitCounterEditor extends Screen {
+    private static final String SAMPLE = "12 mobs";
+    private static final String CASTS_SAMPLE = "12 casts";
+    private final Screen parent;
+    private boolean dragging;
+    private boolean draggingCasts;
+    private boolean draggingBreakdown;
+    private double grabX, grabY;
+
+    HitCounterEditor(Screen parent) {
+        super(Component.literal("Edit counters"));
+        this.parent = parent;
+    }
+
+    @Override
+    protected void init() {
+        int x = width / 2 - 100;
+        addRenderableWidget(Button.builder(Component.literal("Reset"), button -> {
+            var defaults = new OverlayConfig();
+            var config = HyperionOverlayClient.config;
+            config.counterX = defaults.counterX;
+            config.counterY = defaults.counterY;
+            config.counterScale = defaults.counterScale;
+            config.breakdownX = defaults.breakdownX;
+            config.breakdownY = defaults.breakdownY;
+            config.breakdownScale = defaults.breakdownScale;
+            config.castsX = defaults.castsX;
+            config.castsY = defaults.castsY;
+            config.castsScale = defaults.castsScale;
+        }).bounds(x, 34, 96, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Done"), button -> onClose())
+                .bounds(x + 104, 34, 96, 20).build());
+    }
+
+    @Override
+    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+        super.extractRenderState(graphics, mouseX, mouseY, delta);
+        graphics.centeredText(font, "Drag an element; scroll over it to resize.", width / 2, 8, 0xFFFFFFFF);
+        graphics.centeredText(font, String.format(Locale.ROOT, "Mob: %.1fx  Types: %.1fx  Casts: %.1fx", HyperionOverlayClient.config.counterScale, HyperionOverlayClient.config.breakdownScale, HyperionOverlayClient.config.castsScale),
+                width / 2, 20, 0xFFCCCCCC);
+        var bounds = counterBounds();
+        graphics.outline(bounds.x() - 1, bounds.y() - 1, bounds.width() + 2, bounds.height() + 2, 0xFF55EEFF);
+        HitCounterHud.draw(graphics, font, SAMPLE);
+        var breakdown = breakdownBounds();
+        graphics.outline(breakdown.x() - 1, breakdown.y() - 1, breakdown.width() + 2, breakdown.height() + 2, 0xFF55EEFF);
+        MobBreakdownHud.draw(graphics, font, MobBreakdownHud.SAMPLE);
+        var casts = castsBounds();
+        graphics.outline(casts.x() - 1, casts.y() - 1, casts.width() + 2, casts.height() + 2, 0xFF55EEFF);
+        CastsHud.draw(graphics, font, CASTS_SAMPLE, 0xFF55FFFF);
+    }
+
+    private HitCounterHud.Bounds counterBounds() { return HitCounterHud.bounds(font, SAMPLE, width, height); }
+
+    private HitCounterHud.Bounds breakdownBounds() { return MobBreakdownHud.bounds(font, MobBreakdownHud.SAMPLE, width, height); }
+
+    private HitCounterHud.Bounds castsBounds() { return CastsHud.bounds(font, CASTS_SAMPLE, width, height); }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        var bounds = castsBounds();
+        draggingCasts = bounds.contains(event.x(), event.y());
+        draggingBreakdown = !draggingCasts && breakdownBounds().contains(event.x(), event.y());
+        if (draggingBreakdown) bounds = breakdownBounds();
+        else if (!draggingCasts) bounds = counterBounds();
+        if (event.button() == 0 && bounds.contains(event.x(), event.y())) {
+            dragging = true;
+            grabX = event.x() - bounds.x();
+            grabY = event.y() - bounds.y() - bounds.height() / 2.0;
+            return true;
+        }
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        if (dragging && event.button() == 0) {
+            var config = HyperionOverlayClient.config;
+            if (draggingCasts) {
+                config.castsX = Math.clamp((event.x() - grabX) / width, 0, 1);
+                config.castsY = Math.clamp((event.y() - grabY) / height, 0, 1);
+            } else if (draggingBreakdown) {
+                config.breakdownX = Math.clamp((event.x() - grabX) / width, 0, 1);
+                config.breakdownY = Math.clamp((event.y() - grabY) / height, 0, 1);
+            } else {
+                config.counterX = Math.clamp((event.x() - grabX) / width, 0, 1);
+                config.counterY = Math.clamp((event.y() - grabY) / height, 0, 1);
+            }
+            return true;
+        }
+        return super.mouseDragged(event, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        if (dragging && event.button() == 0) {
+            dragging = false;
+            return true;
+        }
+        return super.mouseReleased(event);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+        if (castsBounds().contains(mouseX, mouseY)) {
+            var config = HyperionOverlayClient.config;
+            config.castsScale = Math.clamp(Math.round((config.castsScale + vertical * 0.1) * 10) / 10.0, 0.5, 3);
+            return true;
+        }
+        if (breakdownBounds().contains(mouseX, mouseY)) {
+            var config = HyperionOverlayClient.config;
+            config.breakdownScale = Math.clamp(Math.round((config.breakdownScale + vertical * 0.1) * 10) / 10.0, 0.5, 3);
+            return true;
+        }
+        if (counterBounds().contains(mouseX, mouseY)) {
+            var config = HyperionOverlayClient.config;
+            config.counterScale = Math.clamp(Math.round((config.counterScale + vertical * 0.1) * 10) / 10.0, 0.5, 3);
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, horizontal, vertical);
+    }
+
+    @Override
+    public void onClose() { minecraft.gui.setScreen(parent); }
+
+    @Override
+    public void removed() { HyperionOverlayClient.saveConfig(); }
+
+    @Override
+    public boolean isPauseScreen() { return false; }
+}

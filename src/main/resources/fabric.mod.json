@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "hyperion_overlay",
+  "version": "${version}",
+  "name": "Hyperion Overlay",
+  "icon": "assets/hyperion_overlay/icon.png",
+  "description": "An adjustable, approximate Wither Impact range ring beneath your feet.",
+  "environment": "client",
+  "license": "MIT",
+  "entrypoints": { "client": ["dev.hyperionoverlay.HyperionOverlayClient"] },
+  "mixins": ["hyperion-overlay.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "26.2",
+    "java": ">=25",
+    "fabric-api": ">=0.161.2+26.2"
+  }
+}

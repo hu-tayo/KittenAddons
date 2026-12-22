@@ -1,0 +1,71 @@
+# Hyperion Overlay — Minecraft 26.2 / Fabric
+
+A client-side cyan circle beneath your feet while holding Hyperion. The default outer radius is **6.3 blocks**, adjustable from **6.0 to 7.0**. The overlay follows your current position continuously, including before right-clicking.
+
+The hit preview outlines nearby living mobs that intersect the configured range and shows a movable mob counter. Both update every client tick while holding a recognized Hyperion.
+
+## Install
+
+1. Install **Fabric Loader 0.20.1 or newer** for **Minecraft Java Edition 26.2**, using Java 25 or newer.
+2. Install [Fabric API 0.161.2+26.2](https://modrinth.com/mod/fabric-api/versions?g=26.2) or a later Fabric API release explicitly compatible with 26.2.
+3. Put `hyperion-overlay-1.2.0.jar` and the Fabric API jar in the `mods` folder of that Minecraft installation. Do not install the source ZIP or sources jar.
+4. Launch the Fabric 26.2 profile, join Hypixel SkyBlock, and hold Hyperion in your main hand.
+5. Press **H** or type **`/hypeoverlay`** to open settings. Rebind H under Options → Controls → Key Binds → Hyperion Overlay if another mod uses it.
+
+## Controls
+
+| Control | Effect |
+| --- | --- |
+| H or `/hypeoverlay` | Settings screen: enable, Hypixel filter, radius, opacity, width, Ground to blocks, preview, reset |
+| Hit preview settings | Toggle outlines and counter independently, and enter a six-digit RGB outline color (default `FFAA00`) |
+| Only show in F4/M4 boss | Limit the outlines, counter, and mob breakdown to Thorn's boss fight. Defaults to OFF. Include F4 and Include M4 select the eligible floors and default to ON. |
+| Edit counter position and scale | Drag the sample counter anywhere on screen, scroll over it to resize, and click Done to save |
+| `/hypeoverlay toggle` | Enable/disable the ring |
+| `/hypeoverlay radius 6.3` | Set the total radius, between 6 and 7 blocks |
+| `/hypeoverlay preview` | Toggle a session-only preview, ignoring weapon/server filters |
+| `/hypeoverlay status` | Show current settings |
+| Optional “Toggle radius ring” key binding | Toggle without opening chat; unbound by default |
+
+Settings save to `config/hyperion-overlay.json`. The radius slider adds 0.00–1.00 to the base six blocks. Preview still respects the master Ring switch and F1; it resets when you disconnect. To preview locally, enter a singleplayer world, enable Preview, and look slightly down or use third-person view. Close the settings screen to see the ring clearly. Looking straight down in first-person can put the entire six-block perimeter outside your field of view.
+
+## What the circle means
+
+This is an **approximate range guide**, not a hit or kill guarantee. The documented ability description gives a six-block range; the supplied community discussion disagrees about cube bounds, entity hitbox overlap, and the extra fraction of a block. The default +0.3 is a user-adjustable visual preference, not a verified server constant.
+
+The ring follows the player's horizontal position, 0.035 blocks above the selected ground or foot-height plane. Its outer edge is the selected radius. It does not predict the position after teleporting, estimate mob health, check mana/cooldown/scroll readiness, or determine which bats will die. If the server uses an axis-aligned box, a circle cannot depict its corners or vertical extent. Calibrate against stationary mobs and the actual situation you play in.
+
+The ring appears anywhere on Hypixel while holding a recognized Hyperion. With Ground to blocks ON (the default), the entire ring stays horizontal at the highest supporting collision surface directly under the player. It scans up to seven blocks downward, so jumping keeps the ring on the floor. It handles individual collision boxes, including slabs and stairs. If no ground is found within seven blocks, it falls back to foot height. Turning Ground to blocks OFF restores foot-height rendering. The ring does not bend around terrain along its perimeter. Terrain occludes it, and F1 hides it. First-person view shows only the part inside your camera's field of view. It is hidden while dead or spectating.
+
+Boss detection uses the sidebar dungeon name and floor and the first Thorn boss chat message. The matching text is configurable in `config/hyperion-overlay.json`: `dungeonName`, `f4FloorName`, `m4FloorName`, `thornBossPrefix`, and `dungeonRunEndMessages`. Search `logs/latest.log` for `[LocationDebug]` to see floor changes, boss chat, and when the fight starts or ends.
+
+Weapon detection first reads `HYPERION` from item custom data, including nested `ExtraAttributes`. When custom data has no item ID, it requires both the Hyperion name and Wither Impact/Implosion ability lore. It supports Hyperion specifically, not other Necron blade variants. A recognized but unscrolled Hyperion can still show the guide; the overlay is not an ability-readiness indicator.
+
+The Hypixel filter recognizes `hypixel.net` and its subdomains, with an optional port. For a custom proxy address, turn “Hypixel only” off. Preview intentionally bypasses both filters and should be turned off for normal play.
+
+Hit preview uses the same configured radius as the ring. From the player's actual feet, it checks the distance to each axis of a mob's bounding box, including touching edges. This creates a cubical range even though the ring draws a circle. Players, armor stands and dead entities are excluded. Hit preview respects the held-item and Hypixel filters, and its outlines and counter each have their own switch. The counter is anchored to a fraction of the screen dimensions and defaults to the right of the crosshair. Its position, scale, and outline color persist in the config.
+
+## Build and test
+
+Use a **JDK 25** with `JAVA_HOME` set appropriately. Dependencies and Gradle download automatically on the first build.
+
+```powershell
+.\gradlew.bat build
+.\gradlew.bat runClientGameTest
+```
+
+On Linux/macOS, use `chmod +x gradlew` and `./gradlew` instead. The installable jar is `build/libs/hyperion-overlay-1.2.0.jar`.
+
+The build uses pinned Loom 1.17.21, Gradle 9.5.1, Loader 0.20.1, Fabric API 0.161.2+26.2, and Minecraft 26.2. It uses Fabric extraction/render events, Minecraft's depth-tested translucent quad pipeline for the ring, and vanilla entity outline render states for the hit preview. The counter uses Fabric's HUD element registry. It contains no raw OpenGL calls, server commands, or gameplay automation.
+
+Unit tests cover configuration limits, corrupt files, persistence, closed ring geometry, and server filtering. The separate client game-test mod checks item recognition, launches a local world, and captures first-person, third-person, hidden-ring, and settings screenshots. Test code is excluded from the distributable jar. See `VALIDATION.md` for the checks actually run on this release and remaining limitations.
+
+## References
+
+- [Fabric's Minecraft 26.2 development notes](https://fabricmc.net/2026/06/15/262.html)
+- [Fabric's 26.2 example project](https://github.com/FabricMC/fabric-example-mod/tree/26.2)
+- [Fabric 26.2 rendering API and examples](https://github.com/FabricMC/fabric/tree/26.2/fabric-rendering-v1)
+- [Wither Impact ability description](https://hypixelskyblock.minecraft.wiki/w/Necron%27s_Blade_Scrolls)
+- The community discussion supplied in the request, used for the adjustable +0.3 default.
+
+Independent project; not affiliated with Mojang, Microsoft, Hypixel, or FabricMC.
+

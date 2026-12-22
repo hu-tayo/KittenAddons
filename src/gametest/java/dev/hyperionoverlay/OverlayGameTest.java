@@ -1,0 +1,243 @@
+package dev.hyperionoverlay;
+
+import java.util.List;
+import java.io.IOException;
+import java.nio.file.Path;
+import javax.imageio.ImageIO;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.CameraType;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+public final class OverlayGameTest implements FabricClientGameTest {
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        try (var world = context.worldBuilder().create()) {
+            testItemDetection(context);
+            testHitGeometry();
+            world.getServer().runCommand("fill -12 99 -12 12 99 12 minecraft:stone");
+            world.getServer().runCommand("fill 2 100 0 3 102 1 minecraft:stone");
+            world.getServer().runCommand("fill -3 94 -3 -2 96 -2 minecraft:stone");
+            world.getServer().runCommand("fill -3 97 -3 -2 100 -2 minecraft:air");
+            world.getServer().runCommand("tp @a 0.5 100 0.5 0.5 65");
+            context.runOnClient(mc -> {
+                HyperionOverlayClient.config = new OverlayConfig();
+                HyperionOverlayClient.preview = true;
+                mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+            });
+            world.getConnection().waitForChunksRender();
+            context.waitTicks(20);
+            check(cyanPixels(context.takeScreenshot("hyperion-ring-third-person")) > 200, "No visible third-person ring");
+            context.runOnClient(mc -> {
+                var groundedPlayer = mc.player;
+                var groundedPos = groundedPlayer.position();
+                double groundY = OverlayRenderer.findGround(mc.level, groundedPos, groundedPlayer.getBbHeight(), groundedPlayer.getBbWidth(), 6.3);
+                check(Math.abs(groundY - 100.0) < 1e-6, "Ground mode missed supporting floor: " + groundY);
+                var raisedBlock = new net.minecraft.core.BlockPos(2, 100, 0);
+                check(mc.level.getBlockState(raisedBlock).blocksMotion(), "Raised test block not present");
+                double raisedY = OverlayRenderer.findGround(mc.level, new net.minecraft.world.phys.Vec3(2.5, 104.0, 0.5),
+                        groundedPlayer.getBbHeight(), groundedPlayer.getBbWidth(), 6.3);
+                check(Math.abs(raisedY - 103.0) < 1e-6, "Ground mode missed raised block top: " + raisedY);
+                double lowerY = OverlayRenderer.findGround(mc.level, new net.minecraft.world.phys.Vec3(-2.5, 98, -2.5),
+                        groundedPlayer.getBbHeight(), groundedPlayer.getBbWidth(), 6.3);
+                check(Math.abs(lowerY - 97.0) < 1e-6, "Ground mode missed lower platform: " + lowerY);
+                check(Math.abs(OverlayRenderer.findGround(mc.level, new net.minecraft.world.phys.Vec3(0.5, 100, 0.5),
+                        groundedPlayer.getBbHeight(), groundedPlayer.getBbWidth(), 6.3) - 100.0) < 1e-6,
+                        "Nearby unrelated blocks changed ground height");
+                HyperionOverlayClient.config.groundToBlocks = false;
+            });
+            context.waitTicks(2);
+            check(cyanPixels(context.takeScreenshot("hyperion-ring-grounding-disabled")) > 200, "Ring disappeared when ground mode was disabled");
+            context.runOnClient(mc -> HyperionOverlayClient.config.groundToBlocks = true);
+            world.getServer().runCommand("tp @a 0.5 100 0.5 0 20");
+            context.runOnClient(mc -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+            context.waitTicks(5);
+            check(cyanPixels(context.takeScreenshot("hyperion-ring-first-person")) > 200, "No visible first-person ring");
+            context.runOnClient(mc -> HyperionOverlayClient.preview = false);
+            context.waitTicks(5);
+            check(cyanPixels(context.takeScreenshot("hyperion-ring-hidden")) == 0, "Stale ring after preview off");
+
+            // Test the actual held-item path as well as preview, using a synthetic SkyBlock item.
+            context.runOnClient(mc -> {
+                HyperionOverlayClient.config.hypixelOnly = false;
+                var tag = new CompoundTag();
+                tag.putString("id", "HYPERION");
+                var sword = new ItemStack(Items.IRON_SWORD);
+                sword.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+                sword.set(DataComponents.LORE, new ItemLore(List.of(Component.literal("Mana Cost: 270"))));
+                mc.player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword);
+            });
+            context.waitTicks(5);
+            check(cyanPixels(context.takeScreenshot("hyperion-ring-held-item")) > 200, "Held Hyperion did not show ring");
+            context.runOnClient(mc -> check(HitPreview.count(mc) >= 0, "Hit preview did not activate with held Hyperion"));
+            // The dedicated action bar packet bypasses Fabric's GAME event.
+            world.getServer().runOnServer(server -> server.getPlayerList().getPlayers().forEach(player ->
+                    player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket(
+                            Component.literal("\u00a764,222/3,847     \u00a7a872     \u00a7b1,234/2,000 \u00a735")))));
+            context.waitFor(mc -> CastsHud.castsRemaining() == 4, 100);
+            // Cancellation by another Fabric listener must not prevent reading the raw overlay packet.
+            var cancelledOverlay = Component.literal("810/2,000\u270e Mana (casts test)");
+            net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.ALLOW_GAME.register(
+                    (message, overlay) -> !overlay || !message.getString().equals(cancelledOverlay.getString()));
+            world.getServer().runOnServer(server -> server.getPlayerList().getPlayers().forEach(player ->
+                    player.connection.send(new net.minecraft.network.protocol.game.ClientboundSystemChatPacket(cancelledOverlay, true))));
+            context.waitFor(mc -> CastsHud.castsRemaining() == 3, 100);
+            world.getServer().runOnServer(server -> server.getPlayerList().getPlayers().forEach(player ->
+                    player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket(
+                            Component.literal("Health ").append(Component.literal("1,350/2,000")
+                                    .withStyle(net.minecraft.ChatFormatting.AQUA))))));
+            context.waitFor(mc -> CastsHud.castsRemaining() == 5, 100);
+            world.getServer().runOnServer(server -> server.getPlayerList().getPlayers().forEach(player ->
+                    player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket(Component.empty()))));
+
+
+            world.getServer().runCommand("summon minecraft:cow 0.5 100 4.5 {NoAI:1b,Tags:[\"hype_test_hit\"]}");
+            world.getServer().runCommand("summon minecraft:cow 0.5 100 8.5 {NoAI:1b,Tags:[\"hype_test_miss\"]}");
+            world.getServer().runCommand("summon minecraft:armor_stand -2.5 100 3.5 {Tags:[\"hype_test_stand\"]}");
+            world.getServer().runCommand("summon minecraft:pig -1.5 100 3.5 {NoAI:1b,Tags:[\"hype_test_pig\"]}");
+            context.waitTicks(10);
+            context.runOnClient(mc -> {
+                var entities = mc.level.entitiesForRendering();
+                int outlines = 0;
+                for (var entity : entities) {
+                    if (HitPreview.shouldOutline(entity)) {
+                        check(!(entity instanceof net.minecraft.world.entity.decoration.ArmorStand), "Armor stand counted as a hit");
+                        outlines++;
+                    }
+                }
+                check(outlines == 1 && HitPreview.count(mc) == 1, "Expected one nearby cow, excluding the distant cow and armor stand");
+                HyperionOverlayClient.config.hitOutlines = false;
+                check(HitPreview.count(mc) == outlines, "Disabling outlines disabled counter");
+                for (var entity : entities) check(!HitPreview.shouldOutline(entity), "Outline toggle ignored");
+                HyperionOverlayClient.config.hitOutlines = true;
+            });
+            context.runOnClient(mc -> HyperionOverlayClient.config.mobFilter = false);
+            context.waitTicks(2);
+            context.runOnClient(mc -> {
+                int outlined = 0;
+                for (var entity : mc.level.entitiesForRendering()) {
+                    if (HitPreview.shouldOutline(entity)) outlined++;
+                }
+                check(HitPreview.count(mc) == 2 && outlined == 2, "Filter off should include cow and pig");
+                HyperionOverlayClient.config.allowedMobTypes = new java.util.ArrayList<>(List.of("minecraft:pig"));
+                HyperionOverlayClient.config.mobFilter = true;
+            });
+            context.waitTicks(2);
+            context.runOnClient(mc -> {
+                check(HitPreview.count(mc) == 1, "Edited allowed list should include only the pig");
+                for (var entity : mc.level.entitiesForRendering()) {
+                    if (HitPreview.shouldOutline(entity)) {
+                        check(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType())
+                                .toString().equals("minecraft:pig"), "Edited allowed list did not control outlines");
+                    }
+                }
+                HyperionOverlayClient.config.allowedMobTypes = new OverlayConfig().allowedMobTypes;
+            });
+            context.waitTicks(2);
+            context.takeScreenshot("hyperion-hit-preview");
+            context.runOnClient(mc -> mc.player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY));
+            context.waitTicks(5);
+            check(cyanPixels(context.takeScreenshot("hyperion-ring-item-switched")) == 0, "Switching items left a stale ring");
+            context.runOnClient(mc -> check(HitPreview.count(mc) == -1, "Switching items left a stale counter"));
+            context.runOnClient(mc -> HyperionOverlayClient.config.hypixelOnly = true);
+            context.setScreen(OverlaySettingsScreen::new);
+            context.waitTicks(5);
+            context.takeScreenshot("hyperion-settings");
+            context.clickScreenButton("Done");
+            context.waitForScreen(null);
+            context.setScreen(OverlaySettingsScreen::new);
+            context.clickScreenButton("Hit preview settings");
+            context.waitTicks(2);
+            context.takeScreenshot("hyperion-hit-settings");
+            context.clickScreenButton("Edit counter positions and scale");
+            context.waitTicks(2);
+            context.takeScreenshot("hyperion-counter-editor");
+            context.runOnClient(mc -> {
+                var editor = (HitCounterEditor) mc.gui.screen();
+                var bounds = HitCounterHud.bounds(mc.font, "12 mobs", editor.width, editor.height);
+                var button = new net.minecraft.client.input.MouseButtonInfo(0, 0);
+                var click = new net.minecraft.client.input.MouseButtonEvent(bounds.x() + 1, bounds.y() + 1, button);
+                check(editor.mouseClicked(click, false), "Counter did not accept a drag");
+                var moved = new net.minecraft.client.input.MouseButtonEvent(editor.width * 0.25 + 1,
+                        editor.height * 0.75 - bounds.height() / 2.0 + 1, button);
+                check(editor.mouseDragged(moved, moved.x() - click.x(), moved.y() - click.y()), "Counter did not move");
+                check(editor.mouseReleased(moved), "Counter did not end drag");
+                var config = HyperionOverlayClient.config;
+                check(Math.abs(config.counterX - 0.25) < 1e-6 && Math.abs(config.counterY - 0.75) < 1e-6,
+                        "Counter did not store normalized coordinates");
+                check(editor.mouseScrolled(moved.x(), moved.y(), 0, 2), "Counter did not accept scroll resize");
+                check(config.counterScale == 1.2, "Counter scale did not update");
+            });
+            context.waitTicks(2);
+            context.takeScreenshot("hyperion-counter-editor-moved");
+            context.clickScreenButton("Done");
+            context.clickScreenButton("Done");
+            context.clickScreenButton("Done");
+            context.waitForScreen(null);
+        }
+    }
+
+    private static void testHitGeometry() {
+        Vec3 feet = Vec3.ZERO;
+        check(HitPreview.withinRadius(feet, new AABB(6.3, 6.3, 6.3, 10, 10, 10), 6.3), "Inclusive cube corner missed");
+        check(HitPreview.withinRadius(feet, new AABB(-12, -12, -12, -6.3, -6.3, -6.3), 6.3), "Negative edge missed");
+        check(HitPreview.withinRadius(feet, new AABB(-10, -10, -10, 10, 10, 10), 6.3), "Containing hitbox missed");
+        check(!HitPreview.withinRadius(feet, new AABB(0, 6.31, 0, 1, 7, 1), 6.3), "Vertical miss counted");
+        check(!HitPreview.withinRadius(feet, new AABB(6.31, 0, 0, 7, 1, 1), 6.3), "X-axis miss counted");
+        check(!HitPreview.withinRadius(feet, new AABB(0, 0, -7, 1, 1, -6.31), 6.3), "Z-axis miss counted");
+        check(HitPreview.withinRadius(feet, new AABB(6.5, 0, 0, 7.5, 1, 1), 7), "Radius setting ignored");
+    }
+
+    private static void testItemDetection(ClientGameTestContext context) {
+        context.runOnClient(mc -> {
+            check(!HyperionDetector.isHyperion(ItemStack.EMPTY), "Empty item was detected");
+            var stack = new ItemStack(Items.IRON_SWORD);
+            stack.set(DataComponents.CUSTOM_NAME, Component.literal("Heroic Hyperion"));
+            check(!HyperionDetector.isHyperion(stack), "Name alone was accepted");
+            stack.set(DataComponents.LORE, new ItemLore(List.of(Component.literal("Ability: Wither Impact RIGHT CLICK"))));
+            check(HyperionDetector.isHyperion(stack), "Name/lore fallback failed");
+            var attributes = new CompoundTag();
+            attributes.putString("id", "OTHER_ITEM");
+            stack.set(DataComponents.CUSTOM_DATA, CustomData.of(attributes));
+            check(!HyperionDetector.isHyperion(stack), "Wrong authoritative item id was accepted");
+            attributes.putString("id", "HYPERION");
+            stack.set(DataComponents.CUSTOM_DATA, CustomData.of(attributes));
+            check(HyperionDetector.isHyperion(stack), "Root item id failed");
+            var nested = new CompoundTag();
+            nested.put("ExtraAttributes", attributes);
+            stack.set(DataComponents.CUSTOM_DATA, CustomData.of(nested));
+            check(HyperionDetector.isHyperion(stack), "Nested item id failed");
+        });
+    }
+
+    // The test world has only gray stone and sky. The ring's bright cyan has a distinct RGB range.
+    private static int cyanPixels(Path path) {
+        try {
+            var image = ImageIO.read(path.toFile());
+            int count = 0;
+            for (int y = 0; y < image.getHeight(); y++) {
+                for (int x = 0; x < image.getWidth(); x++) {
+                    int rgb = image.getRGB(x, y);
+                    int r = (rgb >>> 16) & 255, g = (rgb >>> 8) & 255, b = rgb & 255;
+                    if (r < 130 && g > 160 && b > 180 && g - r > 60) count++;
+                }
+            }
+            return count;
+        } catch (IOException ex) {
+            throw new AssertionError("Could not inspect test screenshot", ex);
+        }
+    }
+
+    private static void check(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+}
+
