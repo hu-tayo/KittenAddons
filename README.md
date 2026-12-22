@@ -18,7 +18,6 @@ The hit preview outlines nearby living mobs that intersect the configured range 
 | --- | --- |
 | H or `/hypeoverlay` | Settings screen: enable, Hypixel filter, radius, opacity, width, Ground to blocks, preview, reset |
 | Hit preview settings | Toggle outlines and counter independently, and enter a six-digit RGB outline color (default `FFAA00`) |
-| Only show in F4/M4 boss | Limit the outlines, counter, and mob breakdown to Thorn's boss fight. Defaults to OFF. Include F4 and Include M4 select the eligible floors and default to ON. |
 | Edit counter position and scale | Drag the sample counter anywhere on screen, scroll over it to resize, and click Done to save |
 | `/hypeoverlay toggle` | Enable/disable the ring |
 | `/hypeoverlay radius 6.3` | Set the total radius, between 6 and 7 blocks |
