@@ -220,6 +220,7 @@ public final class OverlaySettingsScreen extends Screen {
         });
         rngTemplate("Normal message", () -> rng.normalMessage, v -> rng.normalMessage = v, RngSettings.NORMAL_MESSAGE, false);
         rngTemplate("Full message", () -> rng.fullMessage, v -> rng.fullMessage = v, RngSettings.FULL_MESSAGE, true);
+        rngTemplate("Claim message", () -> rng.claimMessage, v -> rng.claimMessage = v, RngSettings.CLAIM_MESSAGE, false);
         rows.add((x, y, w) -> button("Reset RNG data for this profile", x, y, w,
                 "Delete saved RNG progress and score history for the active SkyBlock profile.", this::confirmRngReset));
     }

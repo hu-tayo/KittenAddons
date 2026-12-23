@@ -8,6 +8,7 @@ import java.util.regex.PatternSyntaxException;
 public final class RngSettings {
     public static final String NORMAL_MESSAGE = "&b[RNG] &f{floor} RNG meter: {current}/{required} ({percent}%) · +{gained} this run · ~{runs} runs to {item}";
     public static final String FULL_MESSAGE = "&6&lRNG meter full! &e{item} on {floor}";
+    public static final String CLAIM_MESSAGE = "[RNG] Got {item} on {floor}! Meter reset to 0.";
     public boolean enabled = true;
     public boolean hud = true;
     public boolean dungeonOnly = true;
@@ -20,6 +21,7 @@ public final class RngSettings {
     public double scale = 1;
     public String normalMessage = NORMAL_MESSAGE;
     public String fullMessage = FULL_MESSAGE;
+    public String claimMessage = CLAIM_MESSAGE;
 
     // Capture groups are used by RngMeterParser. All patterns match stripped text.
     public Map<String, String> patterns = defaultPatterns();
@@ -27,6 +29,8 @@ public final class RngSettings {
     static Map<String, String> defaultPatterns() {
         var result = new LinkedHashMap<String, String>();
         result.put("menuTitle", "(?i)RNG Meter");
+        result.put("rewardChest", "(?i)\\b(?:wood|gold|diamond|emerald|obsidian|bedrock) chest\\b");
+        result.put("claimButton", "(?i)\\b(?:open|claim|unlock)\\b.*\\b(?:chest|reward)\\b");
         result.put("profile", "(?i)\\bProfile ID:\\s*([a-f0-9]{8}-?[a-f0-9]{4}-?[a-f0-9]{4}-?[a-f0-9]{4}-?[a-f0-9]{12})\\b");
         result.put("dungeonFloor", "(?i)\\(([FM][1-7])\\)");
         result.put("enteredDungeon", "(?i)\\bentered\\s+(?:(MM|Master Mode)\\s+)?The Catacombs,\\s*Floor\\s+(VII|VI|IV|V|III|II|I)\\b");
@@ -55,6 +59,7 @@ public final class RngSettings {
         scale = Double.isFinite(scale) ? Math.clamp(scale, 0.5, 3) : 1;
         if (normalMessage == null) normalMessage = NORMAL_MESSAGE;
         if (fullMessage == null) fullMessage = FULL_MESSAGE;
+        if (claimMessage == null) claimMessage = CLAIM_MESSAGE;
         if (patterns == null) patterns = defaultPatterns();
         // Upgrade only the shipped 1.3.0 patterns; keep user-edited expressions.
         var old = Map.of(

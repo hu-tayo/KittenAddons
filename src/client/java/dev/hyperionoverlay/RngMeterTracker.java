@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.ArrayList;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -32,6 +33,12 @@ public final class RngMeterTracker {
     private static final Map<Integer, RngMeterParser.MenuValue> menuValues = new HashMap<>();
     private static RngSettings parserSettings;
     private static RngMeterParser parser;
+    private static AbstractContainerScreen<?> rewardScreen;
+    private static final Map<Integer, ItemStack> rewardItems = new HashMap<>();
+    private static RngClaim claim = new RngClaim();
+    private static String croesusFloor;
+    private static boolean croesus;
+    private static long claimDebugUntil;
 
     private RngMeterTracker() {}
 
@@ -73,6 +80,9 @@ public final class RngMeterTracker {
         profileId = "default";
         clearRun();
         clearMenu();
+        rewardScreen = null;
+        croesusFloor = null;
+        croesus = false;
     }
 
     private static void clearRun() {
@@ -102,11 +112,93 @@ public final class RngMeterTracker {
             return;
         }
         scanMenu(mc);
+        scanReward(mc);
+    }
+
+    private static void scanReward(Minecraft mc) {
+        if (!(mc.gui.screen() instanceof AbstractContainerScreen<?> screen)) {
+            rewardScreen = null;
+            rewardItems.clear();
+            return;
+        }
+        String title = RngMeterParser.strip(screen.getTitle().getString());
+        if (title.toLowerCase(Locale.ROOT).contains("croesus")) {
+            croesus = true;
+            String floor = parser().floor(title, title);
+            if (floor != null) croesusFloor = floor;
+        }
+        if (parser().match("rewardChest", title) == null) {
+            rewardScreen = null;
+            rewardItems.clear();
+            return;
+        }
+        if (rewardScreen != screen) {
+            rewardScreen = screen;
+            rewardItems.clear();
+            claim = new RngClaim();
+            debug("Reward chest title: raw=[{}] stripped=[{}]", screen.getTitle().getString(), title);
+        }
+        for (var slot : screen.getMenu().slots) {
+            if (slot.container == mc.player.getInventory()) continue;
+            ItemStack item = slot.getItem();
+            if (rewardItems.containsKey(slot.index) && ItemStack.matches(rewardItems.get(slot.index), item)) continue;
+            rewardItems.put(slot.index, item.copy());
+            debug("Reward slot {} item: {}", slot.index, item.isEmpty() ? "<empty>" : item.getHoverName().getString());
+            if (!item.isEmpty()) for (var line : Screen.getTooltipFromItem(mc, item))
+                debug("Reward slot {} tooltip: raw=[{}] stripped=[{}]", slot.index, line.getString(), RngMeterParser.strip(line.getString()));
+        }
+    }
+
+    public static void chestClick(AbstractContainerScreen<?> screen, net.minecraft.world.inventory.Slot slot, int slotId) {
+        var mc = Minecraft.getInstance();
+        if (!settings().enabled || !onHypixel(mc) || mc.player == null || slot == null) return;
+        String title = RngMeterParser.strip(screen.getTitle().getString());
+        if (title.toLowerCase(Locale.ROOT).contains("croesus")) {
+            croesus = true;
+            var tooltip = Screen.getTooltipFromItem(mc, slot.getItem());
+            String text = String.join("\n", tooltip.stream().map(line -> RngMeterParser.strip(line.getString())).toList());
+            croesusFloor = parser().floor(text, text);
+            debug("Croesus slot {} clicked, parsed floor={}", slotId, croesusFloor);
+            return;
+        }
+        if (parser().match("rewardChest", title) == null) return;
+        scanReward(mc);
+        var button = slot.getItem();
+        var tooltip = Screen.getTooltipFromItem(mc, button);
+        String text = String.join("\n", tooltip.stream().map(line -> RngMeterParser.strip(line.getString())).toList());
+        debug("Reward chest slot {} clicked: [{}]", slotId, text);
+        if (parser().match("claimButton", text) == null) return;
+        var names = new ArrayList<String>();
+        for (var entry : screen.getMenu().slots) {
+            if (entry.container == mc.player.getInventory() || entry.getItem().isEmpty() || entry == slot) continue;
+            var stack = entry.getItem();
+            String name = RngMeterParser.strip(stack.getHoverName().getString());
+            names.add(name);
+            if (name.equalsIgnoreCase("Enchanted Book")) {
+                for (var line : Screen.getTooltipFromItem(mc, stack)) {
+                    String enchantment = RngMeterParser.strip(line.getString());
+                    if (!enchantment.isBlank()) names.add(name + " (" + enchantment + ")");
+                }
+            }
+        }
+        String floor = parser().floor(title, title);
+        if (floor == null) floor = croesus ? croesusFloor : run.floor();
+        var matched = claim.claim(profile(), floor, names);
+        claimDebugUntil = now() + 5000;
+        debug("Reward claim matched floors {} using floor={} items={}", matched, floor, names);
+        if (!matched.isEmpty()) {
+            save();
+            for (String matchedFloor : matched) print(settings().claimMessage, matchedFloor, profile().meter(matchedFloor), 0);
+        }
     }
 
     private static long now() { return System.nanoTime() / 1_000_000; }
 
     private static void setFloor(String floor, String source, int elapsed) {
+        if (!floor.equals(run.floor())) {
+            croesus = false;
+            croesusFloor = null;
+        }
         if (run.observe(floor, elapsed, source.equals("chat"), now())) {
             debug("Floor set: {} (source: {})", floor, source);
         }
@@ -235,6 +327,7 @@ public final class RngMeterTracker {
         if (printing || !onHypixel(mc)) return;
         String raw = message.getString();
         String text = RngMeterParser.strip(raw);
+        if (now() < claimDebugUntil) LOGGER.info("[RngDebug] Post-claim chat ({}): raw=[{}] stripped=[{}]", source, raw, text);
         String id = parser().first("profile", text);
         if (id != null) {
             id = id.replace("-", "").toLowerCase(Locale.ROOT);
