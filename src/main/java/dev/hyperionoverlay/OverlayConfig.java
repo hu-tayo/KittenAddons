@@ -55,6 +55,7 @@ public final class OverlayConfig {
     public double counterX = 0.54;
     public double counterY = 0.5;
     public double counterScale = 1.0;
+    public RngSettings rng = new RngSettings();
 
     public int ringColorForCount(int count) {
         return readyRingColor && hitCounter && count >= 0 && count >= readyThreshold ? readyColor : ringColor;
@@ -69,6 +70,8 @@ public final class OverlayConfig {
 
     public void sanitize() {
         var defaults = new OverlayConfig();
+        if (rng == null) rng = defaults.rng;
+        rng.sanitize();
         if (allowedMobTypes == null) allowedMobTypes = defaults.allowedMobTypes;
         allowedMobTypes.removeIf(type -> type == null);
         extraRadius = clamp(extraRadius, 0, 1, 0.3);

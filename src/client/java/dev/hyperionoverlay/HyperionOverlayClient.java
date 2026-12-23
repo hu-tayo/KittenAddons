@@ -12,6 +12,7 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelExtractionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
@@ -41,6 +42,10 @@ public final class HyperionOverlayClient implements ClientModInitializer {
         } catch (IOException ex) {
             LOGGER.warn("Cannot read Hyperion Overlay settings; using defaults. Original file preserved.", ex);
         }
+        RngMeterTracker.load();
+        ClientReceiveMessageEvents.GAME.register(RngMeterTracker::receive);
+        ClientReceiveMessageEvents.GAME_CANCELED.register(RngMeterTracker::receiveCanceled);
+        HypixelLocationListener.register();
         var category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("hyperion_overlay", "controls"));
         var settingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.hyperion_overlay.settings",
                 InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_H, category));
@@ -59,12 +64,14 @@ public final class HyperionOverlayClient implements ClientModInitializer {
             }
             HitPreview.tick(mc);
             CastsHud.tick(mc);
+            RngMeterTracker.tick(mc);
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> {
             preview = false;
             openSettings = false;
             HitPreview.clear();
             CastsHud.clear();
+            RngMeterTracker.clear();
         });
         LevelExtractionEvents.END_EXTRACTION.register(OverlayRenderer::extract);
         LevelRenderEvents.COLLECT_SUBMITS.register(OverlayRenderer::render);
@@ -74,9 +81,14 @@ public final class HyperionOverlayClient implements ClientModInitializer {
                 Identifier.fromNamespaceAndPath("hyperion_overlay", "mob_breakdown"), MobBreakdownHud::extract);
         HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR,
                 Identifier.fromNamespaceAndPath("hyperion_overlay", "casts"), CastsHud::extract);
+        HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR,
+                Identifier.fromNamespaceAndPath("hyperion_overlay", "rng_meter"), RngMeterHud::extract);
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registry) -> dispatcher.register(
                 literal("hypeoverlay").requires(FabricClientCommandSource::attended)
                     .executes(ctx -> { openSettings = true; return 1; })
+                    .then(literal("rng").executes(ctx -> RngMeterTracker.printAll(""))
+                        .then(argument("item", StringArgumentType.greedyString())
+                            .executes(ctx -> RngMeterTracker.printAll(StringArgumentType.getString(ctx, "item")))))
                     .then(literal("toggle").executes(ctx -> {
                         config.enabled = !config.enabled;
                         saveConfig();

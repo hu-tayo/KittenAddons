@@ -1,0 +1,339 @@
+package dev.hyperionoverlay;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.scores.DisplaySlot;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public final class RngMeterTracker {
+    private static final Logger LOGGER = LoggerFactory.getLogger("hyperion_overlay");
+    private static final Path DATA_PATH = FabricLoader.getInstance().getConfigDir().resolve("hyperion-rng-meter.json");
+    private static RngMeterData data = new RngMeterData();
+    private static String profileId = "default";
+    private static RngRunState run = new RngRunState();
+    private static boolean printing;
+    private static AbstractContainerScreen<?> lastMenu;
+    private static final Map<Integer, ItemStack> menuItems = new HashMap<>();
+    private static final Map<Integer, RngMeterParser.MenuValue> menuValues = new HashMap<>();
+    private static RngSettings parserSettings;
+    private static RngMeterParser parser;
+
+    private RngMeterTracker() {}
+
+    static RngSettings settings() { return HyperionOverlayClient.config.rng; }
+
+    private static RngMeterParser parser() {
+        if (parserSettings != settings()) {
+            parserSettings = settings();
+            parser = new RngMeterParser(parserSettings);
+        }
+        return parser;
+    }
+
+    static void load() {
+        try { data = RngMeterData.load(DATA_PATH); }
+        catch (IOException ex) { LOGGER.warn("[RngDebug] Cannot read RNG data; using defaults.", ex); }
+    }
+
+    private static void save() {
+        try { data.save(DATA_PATH); }
+        catch (IOException ex) { LOGGER.error("[RngDebug] Cannot save RNG data", ex); }
+    }
+
+    private static void debug(String message, Object... args) {
+        if (settings().debug) LOGGER.info("[RngDebug] " + message, args);
+    }
+
+    static String profileId() { return profileId; }
+    static RngMeterData.Profile profile() { return data.profile(profileId); }
+
+    static void resetProfile(String id) {
+        data.profiles.remove(id);
+        if (profileId.equals(id)) clearMenu();
+        save();
+        debug("Reset RNG data for profile {}", id);
+    }
+
+    static void clear() {
+        profileId = "default";
+        clearRun();
+        clearMenu();
+    }
+
+    private static void clearRun() {
+        run = new RngRunState();
+    }
+
+    private static void clearMenu() {
+        lastMenu = null;
+        menuItems.clear();
+        menuValues.clear();
+    }
+
+    private static boolean onHypixel(Minecraft mc) {
+        return mc.getCurrentServer() != null
+                && ServerAddress.isHypixel(mc.getCurrentServer().ip);
+    }
+
+    static void tick(Minecraft mc) {
+        if (!settings().enabled || !onHypixel(mc)) {
+            clearRun();
+            clearMenu();
+            return;
+        }
+        updateDungeon(mc);
+        if (mc.player == null) {
+            clearMenu();
+            return;
+        }
+        scanMenu(mc);
+    }
+
+    private static long now() { return System.nanoTime() / 1_000_000; }
+
+    private static void setFloor(String floor, String source, int elapsed) {
+        if (run.observe(floor, elapsed, source.equals("chat"), now())) {
+            debug("Floor set: {} (source: {})", floor, source);
+        }
+        if (!floor.equals(profile().lastFloor)) {
+            profile().lastFloor = floor;
+            save();
+        }
+    }
+
+    private static void updateDungeon(Minecraft mc) {
+        String previousFloor = run.floor();
+        run.world(mc.level, now());
+        if (previousFloor != null && run.floor() == null) debug("Floor cleared: {} (source: world)", previousFloor);
+        if (mc.level == null) return;
+        var board = mc.level.getScoreboard();
+        var objective = board.getDisplayObjective(DisplaySlot.SIDEBAR);
+        var playerTeam = mc.player == null ? null : board.getPlayersTeam(mc.player.getScoreboardName());
+        if (playerTeam != null && playerTeam.getColor().isPresent()) {
+            var teamObjective = board.getDisplayObjective(playerTeam.getColor().get().displaySlot());
+            if (teamObjective != null) objective = teamObjective;
+        }
+        if (objective == null) return;
+        String sidebarFloor = null;
+        int observedElapsed = -1;
+        for (var entry : board.listPlayerScores(objective)) {
+            var team = board.getPlayersTeam(entry.owner());
+            String prefix = team == null ? "" : team.getPlayerPrefix().getString();
+            String suffix = team == null ? "" : team.getPlayerSuffix().getString();
+            // Hypixel may split a sidebar line across a team prefix, score name and suffix.
+            for (String line : List.of(prefix + entry.owner() + suffix,
+                    prefix + entry.ownerName().getString() + suffix, entry.ownerName().getString())) {
+                String text = RngMeterParser.strip(line);
+                String floor = RngMeterParser.validFloor(parser().first("dungeonFloor", text));
+                if (floor != null) sidebarFloor = floor;
+                var timer = parser().match("elapsed", text);
+                if (timer != null && timer.groupCount() >= 2) {
+                    try {
+                        int minutes = timer.group(1) == null ? 0 : Integer.parseInt(timer.group(1));
+                        observedElapsed = minutes * 60 + Integer.parseInt(timer.group(2));
+                    } catch (NumberFormatException ignored) {}
+                }
+            }
+        }
+        if (sidebarFloor != null) setFloor(sidebarFloor, "sidebar", observedElapsed);
+    }
+
+    static void location(String server, String type, String mode, String map) {
+        var mc = Minecraft.getInstance();
+        if (!settings().enabled || !onHypixel(mc)) return;
+        run.world(mc.level, now());
+        debug("API location: server={} type={} mode={} map={}", server, type, mode, map);
+        String floor = parser().apiFloor(mode, map);
+        boolean dungeon = parser().match("apiDungeonHub", mode) == null
+                && (floor != null || parser().match("apiDungeon", mode) != null);
+        if (dungeon) {
+            if (floor != null) setFloor(floor, "api", -1);
+        } else if (!mode.isBlank() || (!type.isBlank() && !type.equalsIgnoreCase("SKYBLOCK"))) {
+            if (run.floor() != null) debug("Floor cleared: {} (source: api)", run.floor());
+            run.leave(now());
+        }
+    }
+
+    private static void scanMenu(Minecraft mc) {
+        if (!(mc.gui.screen() instanceof AbstractContainerScreen<?> screen)
+                || parser().match("menuTitle", RngMeterParser.strip(screen.getTitle().getString())) == null) {
+            clearMenu();
+            return;
+        }
+        String title = RngMeterParser.strip(screen.getTitle().getString());
+        if (screen != lastMenu) {
+            clearMenu();
+            lastMenu = screen;
+            debug("RNG Meter container title: raw=[{}] stripped=[{}] component={}", screen.getTitle().getString(), title, screen.getTitle());
+        }
+        boolean slotsChanged = false;
+        var slots = screen.getMenu().slots;
+        for (int i = 0; i < slots.size(); i++) {
+            var slot = slots.get(i);
+            if (slot.container == mc.player.getInventory()) continue;
+            ItemStack stack = slot.getItem();
+            if (ItemStack.matches(menuItems.getOrDefault(i, ItemStack.EMPTY), stack)) continue;
+            slotsChanged = true;
+            menuItems.put(i, stack.copy());
+            menuValues.remove(i);
+            if (stack.isEmpty()) continue;
+            List<Component> tooltip = Screen.getTooltipFromItem(mc, stack);
+            var stripped = new StringBuilder();
+            for (var line : tooltip) {
+                String raw = line.getString(), clean = RngMeterParser.strip(raw);
+                debug("Tooltip slot {}: raw=[{}] stripped=[{}] component={}", i, raw, clean, line);
+                stripped.append(clean).append('\n');
+            }
+            var value = parser().menuValue(title, stripped.toString());
+            debug("Tooltip slot {} parsed: {}", i, value);
+            if (value != null) menuValues.put(i, value);
+        }
+        if (!slotsChanged) return;
+        // Collect the whole menu first so unselected rewards cannot overwrite the selected item's goal.
+        var byFloor = new HashMap<String, RngMeterParser.MenuValue>();
+        for (var value : menuValues.values()) byFloor.merge(value.floor(), value, RngMeterParser.MenuValue::preferred);
+        boolean changed = false;
+        for (var value : byFloor.values()) {
+            changed |= !profile().floors.containsKey(value.floor());
+            changed |= profile().meter(value.floor()).update(value);
+        }
+        if (changed) save();
+    }
+
+    static void receive(Component message, boolean overlay) {
+        if (!overlay) receive(message, "game");
+    }
+
+    static void receiveCanceled(Component message, boolean overlay) {
+        if (!overlay) receive(message, "canceled");
+    }
+
+    public static void receiveDisplayed(Component message) {
+        var mc = Minecraft.getInstance();
+        if (printing) return;
+        if (mc.isSameThread()) receive(message, "chat");
+        else mc.execute(() -> receive(message, "chat"));
+    }
+
+    private static void receive(Component message, String source) {
+        var mc = Minecraft.getInstance();
+        if (printing || !onHypixel(mc)) return;
+        String raw = message.getString();
+        String text = RngMeterParser.strip(raw);
+        String id = parser().first("profile", text);
+        if (id != null) {
+            id = id.replace("-", "").toLowerCase(Locale.ROOT);
+            if (id.matches("[a-f0-9]{32}")) {
+                id = id.substring(0, 8) + "-" + id.substring(8, 12) + "-" + id.substring(12, 16)
+                        + "-" + id.substring(16, 20) + "-" + id.substring(20);
+                if (!profileId.equals(id)) {
+                    if (!profileId.equals("default")) clearRun();
+                    profileId = id;
+                    clearMenu();
+                    debug("Profile ID parsed: {}", profileId);
+                    if (run.floor() != null) setFloor(run.floor(), "chat", -1);
+                }
+            }
+        }
+        if (!settings().enabled) return;
+        updateDungeon(mc);
+        String entered = parser().enteredFloor(text);
+        if (entered != null) setFloor(entered, "chat", -1);
+        String summary = RngMeterParser.validFloor(parser().first("summaryFloor", text));
+        if (summary != null) {
+            run.summary(summary, now());
+            debug("Run summary floor: {} (source: {})", summary, source);
+        }
+        debug("Chat (source={}, dungeon floor={}): raw=[{}] stripped=[{}] component={}", source, run.floor(), raw, text, message);
+        var score = parser().runScore(text);
+        if (score == null) return;
+        String floor = run.scoreFloor(now());
+        if (floor == null) {
+            debug("Score parsed: {} ({}) (ignored: duplicate or unknown floor)", score.score(), score.rank());
+            return;
+        }
+        var meter = profile().meter(floor);
+        meter.record(score.gained());
+        profile().lastFloor = floor;
+        save();
+        debug("Run parsed: profile={} floor={} score={} rank={} gained={} item={} progress={}/{} runs={}",
+                profileId, floor, score.score(), score.rank(), score.gained(), meter.itemName(), meter.current, meter.required, meter.runs(settings().defaultScore));
+        if (settings().chat) print(meter.full() ? settings().fullMessage : settings().normalMessage, floor, meter, score.gained());
+        if (meter.full() && settings().fullSound) mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1));
+    }
+
+    static String displayedFloor() {
+        return run.floor() != null ? run.floor() : settings().dungeonOnly ? null : profile().lastFloor;
+    }
+
+    static int printAll(String filter) {
+        boolean found = false;
+        for (String prefix : List.of("F", "M")) {
+            for (int i = 1; i <= 7; i++) {
+                String floor = prefix + i;
+                var meter = profile().floors.get(floor);
+                if (meter != null && meter.selected() && meter.item.toLowerCase(Locale.ROOT).contains(filter.toLowerCase(Locale.ROOT))) {
+                    print(settings().normalMessage, floor, meter, 0);
+                    found = true;
+                }
+            }
+        }
+        if (!found && !filter.isBlank()) Minecraft.getInstance().player.sendSystemMessage(Component.literal("[RNG] No tracked RNG meter for " + filter));
+        return 1;
+    }
+
+    static void preview(String template, boolean full) {
+        var meter = new RngMeterData.Meter();
+        meter.item = "Giant's Sword";
+        meter.current = full ? 62500 : 45200;
+        meter.required = 62500;
+        meter.scores.add(300);
+        print(template, "M4", meter, 300);
+    }
+
+    private static void print(String template, String floor, RngMeterData.Meter meter, int gained) {
+        var mc = Minecraft.getInstance();
+        if (mc.player != null && !template.isEmpty()) {
+            printing = true;
+            try {
+                mc.gui.hud.getChat().addClientSystemMessage(formatted(RngMeterData.message(template, floor, meter, gained, settings().defaultScore)));
+            } finally { printing = false; }
+        }
+    }
+
+    static Component formatted(String text) {
+        var result = Component.empty();
+        var segment = new StringBuilder();
+        Style style = Style.EMPTY;
+        for (int i = 0; i < text.length(); i++) {
+            char character = text.charAt(i);
+            if (character == '&' && i + 1 < text.length()) {
+                var format = ChatFormatting.getByCode(text.charAt(i + 1));
+                if (format != null) {
+                    result.append(Component.literal(segment.toString()).withStyle(style));
+                    segment.setLength(0);
+                    style = style.applyLegacyFormat(format);
+                    i++;
+                    continue;
+                }
+            }
+            segment.append(character);
+        }
+        return result.append(Component.literal(segment.toString()).withStyle(style));
+    }
+}

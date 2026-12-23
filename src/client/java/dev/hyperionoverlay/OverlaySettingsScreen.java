@@ -9,6 +9,7 @@ import java.util.function.DoubleConsumer;
 import java.util.function.DoubleSupplier;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
+import java.util.function.Supplier;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -32,7 +33,7 @@ public final class OverlaySettingsScreen extends Screen {
     };
 
     private enum Tab {
-        RING("Ring"), HIT_PREVIEW("Hit preview"), CASTS("Casts"), COLOURS("Colours"), HUD("HUD");
+        RING("Ring"), HIT_PREVIEW("Hit preview"), CASTS("Casts"), COLOURS("Colours"), HUD("HUD"), DUNGEONS("Dungeons");
 
         final String label;
         Tab(String label) { this.label = label; }
@@ -60,6 +61,7 @@ public final class OverlaySettingsScreen extends Screen {
             case CASTS -> castsOptions();
             case COLOURS -> colourOptions();
             case HUD -> hudOptions();
+            case DUNGEONS -> rngOptions();
         }
 
         int tabWidth = 0;
@@ -76,7 +78,7 @@ public final class OverlaySettingsScreen extends Screen {
         if (tabRows == 1) addTabs(top + 22, 0, Tab.values().length);
         else {
             addTabs(top + 22, 0, 3);
-            addTabs(top + 22 + ROW, 3, 2);
+            addTabs(top + 22 + ROW, 3, Tab.values().length - 3);
         }
 
         for (int i = 0; i < visibleRows; i++) {
@@ -196,9 +198,55 @@ public final class OverlaySettingsScreen extends Screen {
 
     private void hudOptions() {
         rows.add((x, y, w) -> button("Open HUD editor", x, y, w,
-                "Drag and resize the mob counter, breakdown and casts display.", () -> minecraft.gui.setScreen(new HitCounterEditor(this))));
+                "Drag and resize the mob counter, breakdown, casts display and RNG meter.", () -> minecraft.gui.setScreen(new HitCounterEditor(this))));
         rows.add((x, y, w) -> button("Reset positions & scale", x, y, w,
-                "Restore all three HUD elements to their default positions and scales.", HitCounterEditor::resetPositions));
+                "Restore all HUD elements to their default positions and scales.", HitCounterEditor::resetPositions));
+    }
+
+    private void rngOptions() {
+        var rng = HyperionOverlayClient.config.rng;
+        pair(toggle("RNG Meter Tracker", "Read dungeon RNG meters and estimate progress after each run.", () -> rng.enabled, v -> rng.enabled = v),
+                toggle("RNG HUD", "Show the selected RNG drop, progress bar and estimated runs.", () -> rng.hud, v -> rng.hud = v));
+        pair(toggle("Only in dungeons", "When off, show the last dungeon floor played.", () -> rng.dungeonOnly, v -> rng.dungeonOnly = v),
+                toggle("Run chat message", "Display a local RNG summary when the dungeon ends.", () -> rng.chat, v -> rng.chat = v));
+        pair(toggle("Full-meter sound", "Play a sound when a run ends with a full RNG meter.", () -> rng.fullSound, v -> rng.fullSound = v),
+                toggle("RNG debug logging", "Log RNG menu tooltips and Hypixel system chat to latest.log.", () -> rng.debug, v -> rng.debug = v));
+        rows.add((x, y, w) -> {
+            String tip = "Score to use until you have completed runs on this floor.";
+            addRenderableOnly((graphics, mouseX, mouseY, delta) -> graphics.text(font, "Default score per run", x + 4, y + 6, 0xFFFFFFFF));
+            var field = new NumberField(x + w - 70, y, 70, "Default score per run", 1, Integer.MAX_VALUE, 0,
+                    () -> rng.defaultScore, value -> rng.defaultScore = (int) value);
+            tooltip(addRenderableWidget(field), tip);
+        });
+        rngTemplate("Normal message", () -> rng.normalMessage, v -> rng.normalMessage = v, RngSettings.NORMAL_MESSAGE, false);
+        rngTemplate("Full message", () -> rng.fullMessage, v -> rng.fullMessage = v, RngSettings.FULL_MESSAGE, true);
+        rows.add((x, y, w) -> button("Reset RNG data for this profile", x, y, w,
+                "Delete saved RNG progress and score history for the active SkyBlock profile.", this::confirmRngReset));
+    }
+
+    private void rngTemplate(String label, Supplier<String> get, Consumer<String> set, String defaultValue, boolean full) {
+        rows.add((x, y, w) -> addRenderableOnly((graphics, mouseX, mouseY, delta) ->
+                graphics.text(font, label, x + 4, y + 6, 0xFFFFFFFF)));
+        rows.add((x, y, w) -> {
+            int resetWidth = font.width("Reset to default") + 12;
+            int previewWidth = font.width("Preview") + 12;
+            int fieldWidth = w - resetWidth - previewWidth - GAP * 2;
+            var field = new EditBox(font, x, y, fieldWidth, 20, Component.literal(label));
+            field.setMaxLength(4096);
+            field.setValue(get.get());
+            field.setResponder(set);
+            tooltip(addRenderableWidget(field), "Placeholders: {floor}, {item}, {current}, {required}, {percent}, {gained}, {runs}. Use & colour codes. Empty disables this message.");
+            button("Reset to default", x + fieldWidth + GAP, y, resetWidth, "Restore the default " + label.toLowerCase(Locale.ROOT) + ".", () -> field.setValue(defaultValue));
+            button("Preview", x + w - previewWidth, y, previewWidth, "Print an example locally in chat.", () -> RngMeterTracker.preview(get.get(), full));
+        });
+    }
+
+    private void confirmRngReset() {
+        String profile = RngMeterTracker.profileId();
+        minecraft.gui.setScreen(new ConfirmScreen(confirmed -> {
+            if (confirmed) RngMeterTracker.resetProfile(profile);
+            minecraft.gui.setScreen(this);
+        }, Component.literal("Reset RNG data for this profile?"), Component.literal("Delete all saved RNG meter data for " + profile + "?")));
     }
 
     private Option toggle(String label, String tip, BooleanSupplier get, Consumer<Boolean> set) {

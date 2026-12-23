@@ -230,6 +230,34 @@ public final class OverlayGameTest implements FabricClientGameTest {
                         .anyMatch(w -> w.getMessage().getString().equals("Separator")), "Scrolling did not reveal the final colour");
                 screen.resize(originalWidth, originalHeight);
             });
+            context.clickScreenButton("Dungeons");
+            context.runOnClient(mc -> {
+                var screen = mc.gui.screen();
+                var config = HyperionOverlayClient.config.rng;
+                check(config.enabled && config.hud && config.dungeonOnly && config.chat && config.fullSound,
+                        "RNG settings defaults are incorrect");
+                var score = field(screen, "Default score per run");
+                clickField(screen, score);
+                score.setValue("280");
+                screen.keyPressed(new KeyEvent(GLFW.GLFW_KEY_ENTER, 0, 0));
+                check(config.defaultScore == 280, "Default RNG score did not update");
+                var template = field(screen, "Normal message");
+                template.setValue("&a{item} {runs}");
+                check(config.normalMessage.equals("&a{item} {runs}"), "RNG template edit did not apply");
+                var reset = screen.children().stream().filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast)
+                        .filter(widget -> widget.getY() == template.getY() && widget.getMessage().getString().equals("Reset to default"))
+                        .findFirst().orElseThrow();
+                var click = new MouseButtonEvent(reset.getX() + 2, reset.getY() + 2, new MouseButtonInfo(0, 0));
+                screen.mouseClicked(click, false);
+                screen.mouseReleased(click);
+                check(config.normalMessage.equals(RngSettings.NORMAL_MESSAGE), "RNG template reset did not apply");
+                for (int i = 0; i < 8; i++) screen.mouseScrolled(160, 90, 0, -1);
+                var full = field(screen, "Full message");
+                full.setValue("");
+                check(config.fullMessage.isEmpty(), "Full RNG message could not be disabled");
+                check(RngMeterTracker.formatted("&6&lFull &eitem &r{unknown}").getString().equals("Full item {unknown}"),
+                        "RNG chat formatting did not preserve message text");
+            });
             context.clickScreenButton("HUD");
             context.clickScreenButton("Open HUD editor");
             context.waitTicks(2);
@@ -249,6 +277,17 @@ public final class OverlayGameTest implements FabricClientGameTest {
                         "Counter did not store normalized coordinates");
                 check(editor.mouseScrolled(moved.x(), moved.y(), 0, 2), "Counter did not accept scroll resize");
                 check(config.counterScale == 1.2, "Counter scale did not update");
+                var rng = RngMeterHud.bounds(mc.font, RngMeterHud.SAMPLE, editor.width, editor.height);
+                var rngClick = new MouseButtonEvent(rng.x() + 1, rng.y() + 1, button);
+                var rngMoved = new MouseButtonEvent(editor.width * 0.1 + 1,
+                        editor.height * 0.65 - rng.height() / 2.0 + 1, button);
+                check(editor.mouseClicked(rngClick, false), "RNG HUD did not accept a drag");
+                check(editor.mouseDragged(rngMoved, rngMoved.x() - rngClick.x(), rngMoved.y() - rngClick.y()), "RNG HUD did not move");
+                check(editor.mouseReleased(rngMoved), "RNG HUD did not end drag");
+                check(Math.abs(config.rng.x - 0.1) < 1e-6 && Math.abs(config.rng.y - 0.65) < 1e-6,
+                        "RNG HUD did not store normalized coordinates");
+                check(editor.mouseScrolled(rngMoved.x(), rngMoved.y(), 0, 2), "RNG HUD did not accept scroll resize");
+                check(config.rng.scale == 1.2, "RNG HUD scale did not update");
             });
             context.waitTicks(2);
             context.takeScreenshot("hyperion-counter-editor-moved");
@@ -259,6 +298,8 @@ public final class OverlayGameTest implements FabricClientGameTest {
                 var defaults = new OverlayConfig();
                 check(config.counterX == defaults.counterX && config.counterY == defaults.counterY
                         && config.counterScale == defaults.counterScale, "HUD reset did not restore the counter");
+                check(config.rng.x == defaults.rng.x && config.rng.y == defaults.rng.y
+                        && config.rng.scale == defaults.rng.scale, "HUD reset did not restore the RNG meter");
             });
             context.clickScreenButton("Reset");
             context.clickScreenButton("No");
@@ -269,7 +310,124 @@ public final class OverlayGameTest implements FabricClientGameTest {
                     && HyperionOverlayClient.config.opacity == new OverlayConfig().opacity, "Confirmed reset did not restore settings"));
             context.clickScreenButton("Done");
             context.waitForScreen(null);
+            testRngIntegration(context);
         }
+    }
+
+    private static void testRngIntegration(ClientGameTestContext context) {
+        context.runOnClient(mc -> {
+            // The connection stays local. Only its client-side server metadata is replaced for the tracker.
+            var connection = mc.getConnection();
+            var board = mc.level.getScoreboard();
+            var previousSidebar = board.getDisplayObjective(net.minecraft.world.scores.DisplaySlot.SIDEBAR);
+            var objective = board.addObjective("rng_test", net.minecraft.world.scores.criteria.ObjectiveCriteria.DUMMY,
+                    Component.literal("SKYBLOCK"), net.minecraft.world.scores.criteria.ObjectiveCriteria.RenderType.INTEGER, false, null);
+            var team = board.addPlayerTeam("rng_test_line");
+            var owner = "§b";
+            String profile = "00000000-0000-0000-0000-000000000001";
+            try {
+                var field = net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl.class.getDeclaredField("serverData");
+                field.setAccessible(true);
+                Object original = field.get(connection);
+                field.set(connection, new net.minecraft.client.multiplayer.ServerData("RNG test", "mc.hypixel.net",
+                        net.minecraft.client.multiplayer.ServerData.Type.OTHER));
+                try {
+                    RngMeterTracker.clear();
+                    RngMeterTracker.resetProfile(profile);
+                    mc.gui.hud.getChat().addClientSystemMessage(Component.literal("Profile ID: " + profile));
+                    check(RngMeterTracker.profileId().equals(profile), "Client-added profile message was missed");
+
+                    showRngMenu(mc, "Catacombs RNG Meters", rngItem("Catacombs (F2) RNG Meter",
+                            "Selected Drop", "Recombobulator 3000", "Progress: 8.1%", "   762/9.4k"));
+                    var meter = RngMeterTracker.profile().meter("F2");
+                    check(meter.selected() && meter.current == 762 && meter.required == 9400, "Real overview format was not tracked");
+                    showRngMenu(mc, "Catacombs (F2) RNG Meter", rngItem("Recombobulator 3000",
+                            "Dungeon Score: 762/9,450", "SELECTED"),
+                            rngItem("Scarf's Studies", "Dungeon Score: 762/1,260"));
+                    check(meter.item.equals("Recombobulator 3000") && meter.required == 9450, "Selected exact goal was overwritten");
+                    mc.gui.setScreen(null);
+
+                    team.setPlayerPrefix(Component.literal("Catacombs ("));
+                    team.setPlayerSuffix(Component.literal("F2)"));
+                    board.addPlayerToTeam(owner, team);
+                    board.getOrCreatePlayerScore(net.minecraft.world.scores.ScoreHolder.forNameOnly(owner), objective).set(1);
+                    board.setDisplayObjective(net.minecraft.world.scores.DisplaySlot.SIDEBAR, objective);
+                    RngMeterTracker.tick(mc);
+                    check("F2".equals(RngMeterTracker.displayedFloor()), "Split sidebar floor was missed");
+
+                    var canceled = net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME_CANCELED.invoker();
+                    var score = Component.literal("Score: 303 (S+)");
+                    canceled.onReceiveGameMessageCanceled(Component.literal("The Catacombs - F2"), false);
+                    canceled.onReceiveGameMessageCanceled(score, false);
+                    mc.gui.hud.getChat().addClientSystemMessage(score);
+                    net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents.GAME.invoker().onReceiveGameMessage(score, false);
+                    check(meter.current == 1065 && meter.scores.equals(List.of(303)), "Canceled or replayed score was missed or counted twice");
+                    board.setDisplayObjective(net.minecraft.world.scores.DisplaySlot.SIDEBAR, previousSidebar);
+                    RngMeterTracker.location("mini-hub", "SKYBLOCK", "hub", "");
+                    check(RngMeterTracker.displayedFloor() == null, "Non-dungeon location retained the floor");
+
+                    RngMeterTracker.clear();
+                    mc.gui.hud.getChat().addClientSystemMessage(Component.literal("Profile ID: " + profile));
+                    mc.gui.hud.getChat().addClientSystemMessage(Component.literal("[VIP] whotayo entered MM The Catacombs, Floor IV!"));
+                    check("M4".equals(RngMeterTracker.displayedFloor()), "Client-added dungeon entry was missed");
+                    mc.gui.hud.getChat().addClientSystemMessage(Component.literal("Score: 280 (S)"));
+                    var master = RngMeterTracker.profile().meter("M4");
+                    check(master.current == 196 && master.scores.equals(List.of(196)), "Client-added S score was missed");
+                    RngMeterTracker.location("mini-dungeon", "SKYBLOCK", "dungeon", "Catacombs (M7)");
+                    check("M7".equals(RngMeterTracker.displayedFloor()), "API location floor was missed");
+                    testOptionalLocationPacket();
+
+                    var dispatcher = net.fabricmc.fabric.api.client.command.v2.ClientCommands.getActiveDispatcher();
+                    var node = (com.mojang.brigadier.tree.ArgumentCommandNode<?, ?>) dispatcher.getRoot()
+                            .getChild("hypeoverlay").getChild("rng").getChild("item");
+                    check(node.getType().parse(new com.mojang.brigadier.StringReader("Second Master Star")).equals("Second Master Star"),
+                            "RNG command rejected an item name containing spaces");
+                } finally {
+                    RngMeterTracker.resetProfile(profile);
+                    RngMeterTracker.clear();
+                    field.set(connection, original);
+                }
+            } catch (ReflectiveOperationException | com.mojang.brigadier.exceptions.CommandSyntaxException ex) {
+                throw new AssertionError("RNG integration test failed", ex);
+            } finally {
+                board.setDisplayObjective(net.minecraft.world.scores.DisplaySlot.SIDEBAR, previousSidebar);
+                board.removeObjective(objective);
+                board.removePlayerTeam(team);
+                mc.gui.setScreen(null);
+            }
+        });
+    }
+
+    private static void testOptionalLocationPacket() throws ReflectiveOperationException {
+        Class<?> api;
+        try {
+            api = Class.forName("net.hypixel.modapi.HypixelModAPI");
+        } catch (ClassNotFoundException ignored) {
+            return;
+        }
+        Class<?> packet = Class.forName("net.hypixel.modapi.packet.impl.clientbound.event.ClientboundLocationPacket");
+        Class<?> packetInterface = Class.forName("net.hypixel.modapi.packet.ClientboundHypixelPacket");
+        Class<?> type = Class.forName("net.hypixel.data.type.ServerType");
+        Object skyblock = ((java.util.Optional<?>) type.getMethod("valueOf", String.class).invoke(null, "SKYBLOCK")).orElseThrow();
+        Object location = packet.getConstructor(String.class, type, String.class, String.class, String.class)
+                .newInstance("mini-test", skyblock, null, "dungeon", "Catacombs (F3)");
+        api.getMethod("handle", packetInterface).invoke(api.getMethod("getInstance").invoke(null), location);
+        check("F3".equals(RngMeterTracker.displayedFloor()), "Installed Mod API location callback was missed");
+    }
+
+    private static ItemStack rngItem(String name, String... lore) {
+        var item = new ItemStack(Items.PAPER);
+        item.set(DataComponents.CUSTOM_NAME, Component.literal(name));
+        item.set(DataComponents.LORE, new ItemLore(java.util.Arrays.stream(lore).map(Component::literal).map(Component.class::cast).toList()));
+        return item;
+    }
+
+    private static void showRngMenu(net.minecraft.client.Minecraft mc, String title, ItemStack... items) {
+        var inventory = new net.minecraft.world.SimpleContainer(27);
+        for (int i = 0; i < items.length; i++) inventory.setItem(i, items[i]);
+        var menu = net.minecraft.world.inventory.ChestMenu.threeRows(99, mc.player.getInventory(), inventory);
+        mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.ContainerScreen(menu, mc.player.getInventory(), Component.literal(title)));
+        RngMeterTracker.tick(mc);
     }
 
     private static EditBox field(Screen screen, String label) {

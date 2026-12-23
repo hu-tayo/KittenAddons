@@ -14,6 +14,7 @@ final class HitCounterEditor extends Screen {
     private boolean dragging;
     private boolean draggingCasts;
     private boolean draggingBreakdown;
+    private boolean draggingRng;
     private double grabX, grabY;
 
     HitCounterEditor(Screen parent) {
@@ -41,13 +42,16 @@ final class HitCounterEditor extends Screen {
         config.castsX = defaults.castsX;
         config.castsY = defaults.castsY;
         config.castsScale = defaults.castsScale;
+        config.rng.x = defaults.rng.x;
+        config.rng.y = defaults.rng.y;
+        config.rng.scale = defaults.rng.scale;
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         super.extractRenderState(graphics, mouseX, mouseY, delta);
         graphics.centeredText(font, "Drag an element; scroll over it to resize.", width / 2, 8, 0xFFFFFFFF);
-        graphics.centeredText(font, String.format(Locale.ROOT, "Mob: %.1fx  Types: %.1fx  Casts: %.1fx", HyperionOverlayClient.config.counterScale, HyperionOverlayClient.config.breakdownScale, HyperionOverlayClient.config.castsScale),
+        graphics.centeredText(font, String.format(Locale.ROOT, "Mob: %.1fx  Types: %.1fx  Casts: %.1fx  RNG: %.1fx", HyperionOverlayClient.config.counterScale, HyperionOverlayClient.config.breakdownScale, HyperionOverlayClient.config.castsScale, HyperionOverlayClient.config.rng.scale),
                 width / 2, 20, 0xFFCCCCCC);
         var bounds = counterBounds();
         graphics.outline(bounds.x() - 1, bounds.y() - 1, bounds.width() + 2, bounds.height() + 2, 0xFF55EEFF);
@@ -58,6 +62,9 @@ final class HitCounterEditor extends Screen {
         var casts = castsBounds();
         graphics.outline(casts.x() - 1, casts.y() - 1, casts.width() + 2, casts.height() + 2, 0xFF55EEFF);
         CastsHud.draw(graphics, font, CASTS_SAMPLE, 0xFF55FFFF);
+        var rng = rngBounds();
+        graphics.outline(rng.x() - 1, rng.y() - 1, rng.width() + 2, rng.height() + 2, 0xFF55EEFF);
+        RngMeterHud.draw(graphics, font, RngMeterHud.SAMPLE);
     }
 
     private HitCounterHud.Bounds counterBounds() { return HitCounterHud.bounds(font, SAMPLE, width, height); }
@@ -65,13 +72,16 @@ final class HitCounterEditor extends Screen {
     private HitCounterHud.Bounds breakdownBounds() { return MobBreakdownHud.bounds(font, MobBreakdownHud.SAMPLE, width, height); }
 
     private HitCounterHud.Bounds castsBounds() { return CastsHud.bounds(font, CASTS_SAMPLE, width, height); }
+    private HitCounterHud.Bounds rngBounds() { return RngMeterHud.bounds(font, RngMeterHud.SAMPLE, width, height); }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         var bounds = castsBounds();
-        draggingCasts = bounds.contains(event.x(), event.y());
-        draggingBreakdown = !draggingCasts && breakdownBounds().contains(event.x(), event.y());
-        if (draggingBreakdown) bounds = breakdownBounds();
+        draggingRng = rngBounds().contains(event.x(), event.y());
+        draggingCasts = !draggingRng && bounds.contains(event.x(), event.y());
+        draggingBreakdown = !draggingRng && !draggingCasts && breakdownBounds().contains(event.x(), event.y());
+        if (draggingRng) bounds = rngBounds();
+        else if (draggingBreakdown) bounds = breakdownBounds();
         else if (!draggingCasts) bounds = counterBounds();
         if (event.button() == 0 && bounds.contains(event.x(), event.y())) {
             dragging = true;
@@ -86,7 +96,10 @@ final class HitCounterEditor extends Screen {
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
         if (dragging && event.button() == 0) {
             var config = HyperionOverlayClient.config;
-            if (draggingCasts) {
+            if (draggingRng) {
+                config.rng.x = Math.clamp((event.x() - grabX) / width, 0, 1);
+                config.rng.y = Math.clamp((event.y() - grabY) / height, 0, 1);
+            } else if (draggingCasts) {
                 config.castsX = Math.clamp((event.x() - grabX) / width, 0, 1);
                 config.castsY = Math.clamp((event.y() - grabY) / height, 0, 1);
             } else if (draggingBreakdown) {
@@ -112,6 +125,11 @@ final class HitCounterEditor extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+        if (rngBounds().contains(mouseX, mouseY)) {
+            var rng = HyperionOverlayClient.config.rng;
+            rng.scale = Math.clamp(Math.round((rng.scale + vertical * 0.1) * 10) / 10.0, 0.5, 3);
+            return true;
+        }
         if (castsBounds().contains(mouseX, mouseY)) {
             var config = HyperionOverlayClient.config;
             config.castsScale = Math.clamp(Math.round((config.castsScale + vertical * 0.1) * 10) / 10.0, 0.5, 3);
