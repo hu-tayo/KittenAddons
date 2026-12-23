@@ -35,10 +35,12 @@ public final class RngMeterTracker {
     private static RngMeterParser parser;
     private static AbstractContainerScreen<?> rewardScreen;
     private static final Map<Integer, ItemStack> rewardItems = new HashMap<>();
-    private static RngClaim claim = new RngClaim();
+    private static final RngClaim claim = new RngClaim();
     private static String croesusFloor;
     private static boolean croesus;
     private static long claimDebugUntil;
+    private static long titleUntil;
+    private static Component titleText, subtitleText;
 
     private RngMeterTracker() {}
 
@@ -135,7 +137,6 @@ public final class RngMeterTracker {
         if (rewardScreen != screen) {
             rewardScreen = screen;
             rewardItems.clear();
-            claim = new RngClaim();
             debug("Reward chest title: raw=[{}] stripped=[{}]", screen.getTitle().getString(), title);
         }
         for (var slot : screen.getMenu().slots) {
@@ -146,6 +147,32 @@ public final class RngMeterTracker {
             debug("Reward slot {} item: {}", slot.index, item.isEmpty() ? "<empty>" : item.getHoverName().getString());
             if (!item.isEmpty()) for (var line : Screen.getTooltipFromItem(mc, item))
                 debug("Reward slot {} tooltip: raw=[{}] stripped=[{}]", slot.index, line.getString(), RngMeterParser.strip(line.getString()));
+        }
+        var names = new ArrayList<String>();
+        for (var entry : screen.getMenu().slots) {
+            if (entry.container == mc.player.getInventory() || entry.getItem().isEmpty()) continue;
+            var stack = entry.getItem();
+            String name = RngMeterParser.strip(stack.getHoverName().getString());
+            names.add(name);
+            if (name.equalsIgnoreCase("Enchanted Book")) {
+                for (var line : Screen.getTooltipFromItem(mc, stack)) {
+                    String enchantment = RngMeterParser.strip(line.getString());
+                    if (!enchantment.isBlank()) names.add(name + " (" + enchantment + ")");
+                }
+            }
+        }
+        String floor = parser().floor(title, title);
+        if (floor == null) floor = croesus ? croesusFloor : run.floor();
+        var matched = claim.claim(profile(), floor, names);
+        if (!matched.isEmpty()) {
+            claimDebugUntil = now() + 5000;
+            debug("Reward seen on floors {} using floor={} items={}", matched, floor, names);
+            save();
+            for (String matchedFloor : matched) {
+                var meter = profile().meter(matchedFloor);
+                print(settings().claimMessage, matchedFloor, meter, 0);
+                showDropTitle(matchedFloor, meter.item, false);
+            }
         }
     }
 
@@ -167,29 +194,6 @@ public final class RngMeterTracker {
         var tooltip = Screen.getTooltipFromItem(mc, button);
         String text = String.join("\n", tooltip.stream().map(line -> RngMeterParser.strip(line.getString())).toList());
         debug("Reward chest slot {} clicked: [{}]", slotId, text);
-        if (parser().match("claimButton", text) == null) return;
-        var names = new ArrayList<String>();
-        for (var entry : screen.getMenu().slots) {
-            if (entry.container == mc.player.getInventory() || entry.getItem().isEmpty() || entry == slot) continue;
-            var stack = entry.getItem();
-            String name = RngMeterParser.strip(stack.getHoverName().getString());
-            names.add(name);
-            if (name.equalsIgnoreCase("Enchanted Book")) {
-                for (var line : Screen.getTooltipFromItem(mc, stack)) {
-                    String enchantment = RngMeterParser.strip(line.getString());
-                    if (!enchantment.isBlank()) names.add(name + " (" + enchantment + ")");
-                }
-            }
-        }
-        String floor = parser().floor(title, title);
-        if (floor == null) floor = croesus ? croesusFloor : run.floor();
-        var matched = claim.claim(profile(), floor, names);
-        claimDebugUntil = now() + 5000;
-        debug("Reward claim matched floors {} using floor={} items={}", matched, floor, names);
-        if (!matched.isEmpty()) {
-            save();
-            for (String matchedFloor : matched) print(settings().claimMessage, matchedFloor, profile().meter(matchedFloor), 0);
-        }
     }
 
     private static long now() { return System.nanoTime() / 1_000_000; }
@@ -361,6 +365,7 @@ public final class RngMeterTracker {
             return;
         }
         var meter = profile().meter(floor);
+        meter.dropSeen = false;
         meter.record(score.gained());
         profile().lastFloor = floor;
         save();
@@ -397,6 +402,43 @@ public final class RngMeterTracker {
         meter.required = 62500;
         meter.scores.add(300);
         print(template, "M4", meter, 300);
+    }
+
+    static void previewDropTitle() {
+        String floor = run.floor() != null ? run.floor() : profile().lastFloor;
+        var meter = floor == null ? null : profile().floors.get(floor);
+        if (meter == null || !meter.selected()) {
+            Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(Component.literal("[RNG] No selected drop for the current floor."));
+            return;
+        }
+        showDropTitle(floor, meter.item, true);
+    }
+
+    private static void showDropTitle(String floor, String item, boolean preview) {
+        var mc = Minecraft.getInstance();
+        if (settings().dropTitle || preview) {
+            titleText = formatted(RngClaim.titleText(settings().dropTitleText, item, floor));
+            subtitleText = formatted(RngClaim.titleText(settings().dropSubtitleText, item, floor));
+            titleUntil = now() + settings().dropTitleSeconds * 1000L;
+            mc.gui.hud.setTimes(0, settings().dropTitleSeconds * 20, 0);
+            mc.gui.hud.setSubtitle(subtitleText);
+            mc.gui.hud.setTitle(titleText);
+        }
+        if (settings().dropSound) mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1));
+    }
+
+    public static void drawDropTitle(net.minecraft.client.gui.GuiGraphicsExtractor graphics) {
+        if (titleText == null || now() >= titleUntil) return;
+        var font = Minecraft.getInstance().font;
+        var pose = graphics.pose();
+        pose.pushMatrix();
+        try {
+            pose.translate(graphics.guiWidth() / 2f, graphics.guiHeight() / 2f - 40);
+            pose.scale(3, 3);
+            graphics.centeredText(font, titleText, 0, 0, 0xFFFFFFFF);
+            pose.scale(0.5f, 0.5f);
+            graphics.centeredText(font, subtitleText, 0, 24, 0xFFFFFFFF);
+        } finally { pose.popMatrix(); }
     }
 
     private static void print(String template, String floor, RngMeterData.Meter meter, int gained) {

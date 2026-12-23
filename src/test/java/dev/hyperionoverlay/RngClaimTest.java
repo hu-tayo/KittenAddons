@@ -18,8 +18,18 @@ final class RngClaimTest {
         meter.current = 50;
         assertTrue(claim.claim(profile, "F2", List.of(meter.item)).isEmpty());
         assertEquals(50, meter.current);
+        assertTrue(new RngClaim().claim(profile, "F2", List.of(meter.item)).isEmpty());
+        meter.dropSeen = false;
+        assertEquals(List.of("F2"), new RngClaim().claim(profile, "F2", List.of(meter.item)));
+        meter.current = 50;
         meter.update(new RngMeterParser.MenuValue("F2", meter.item, 10, 1200));
         assertEquals(10, meter.current);
+    }
+
+    @Test
+    void titlePlaceholdersKeepColourCodes() {
+        assertEquals("&6Giant's Sword", RngClaim.titleText("&6%ITEM%", "Giant's Sword", "M4"));
+        assertEquals("&eRNG drop! M4 meter reset", RngClaim.titleText("&eRNG drop! %FLOOR% meter reset", "Giant's Sword", "M4"));
     }
 
     @Test

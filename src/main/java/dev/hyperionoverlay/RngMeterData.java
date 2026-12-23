@@ -31,6 +31,7 @@ final class RngMeterData {
         long current;
         long required;
         boolean requiredExact;
+        boolean dropSeen;
         List<Integer> scores = new ArrayList<>();
 
         boolean selected() { return item != null && !item.isBlank(); }

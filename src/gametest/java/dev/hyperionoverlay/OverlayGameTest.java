@@ -251,7 +251,9 @@ public final class OverlayGameTest implements FabricClientGameTest {
                 screen.mouseClicked(click, false);
                 screen.mouseReleased(click);
                 check(config.normalMessage.equals(RngSettings.NORMAL_MESSAGE), "RNG template reset did not apply");
-                for (int i = 0; i < 8; i++) screen.mouseScrolled(160, 90, 0, -1);
+                while (screen.children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast)
+                        .noneMatch(box -> box.getMessage().getString().equals("Full message")))
+                    screen.mouseScrolled(160, 90, 0, -1);
                 var full = field(screen, "Full message");
                 full.setValue("");
                 check(config.fullMessage.isEmpty(), "Full RNG message could not be disabled");

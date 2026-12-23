@@ -221,8 +221,30 @@ public final class OverlaySettingsScreen extends Screen {
         rngTemplate("Normal message", () -> rng.normalMessage, v -> rng.normalMessage = v, RngSettings.NORMAL_MESSAGE, false);
         rngTemplate("Full message", () -> rng.fullMessage, v -> rng.fullMessage = v, RngSettings.FULL_MESSAGE, true);
         rngTemplate("Claim message", () -> rng.claimMessage, v -> rng.claimMessage = v, RngSettings.CLAIM_MESSAGE, false);
+        pair(toggle("Drop title", "Show a title when the selected drop appears.", () -> rng.dropTitle, v -> rng.dropTitle = v),
+                toggle("Drop sound", "Play a level-up sound when the selected drop appears.", () -> rng.dropSound, v -> rng.dropSound = v));
+        rows.add((x, y, w) -> {
+            addRenderableOnly((graphics, mouseX, mouseY, delta) -> graphics.text(font, "Title duration (seconds)", x + 4, y + 6, 0xFFFFFFFF));
+            tooltip(addRenderableWidget(new NumberField(x + w - 70, y, 70, "Title duration", 1, 60, 0,
+                    () -> rng.dropTitleSeconds, value -> rng.dropTitleSeconds = (int) value)), "Set the title duration from 1 to 60 seconds.");
+        });
+        titleTemplate("Title format", () -> rng.dropTitleText, value -> rng.dropTitleText = value);
+        titleTemplate("Subtitle format", () -> rng.dropSubtitleText, value -> rng.dropSubtitleText = value);
+        rows.add((x, y, w) -> button("Test title", x, y, w, "Preview using the current floor's selected item.", RngMeterTracker::previewDropTitle));
         rows.add((x, y, w) -> button("Reset RNG data for this profile", x, y, w,
                 "Delete saved RNG progress and score history for the active SkyBlock profile.", this::confirmRngReset));
+    }
+
+    private void titleTemplate(String label, Supplier<String> get, Consumer<String> set) {
+        rows.add((x, y, w) -> {
+            int labelWidth = Math.min(w / 2, font.width(label) + 12);
+            addRenderableOnly((graphics, mouseX, mouseY, delta) -> graphics.text(font, label, x + 4, y + 6, 0xFFFFFFFF));
+            var field = new EditBox(font, x + labelWidth, y, w - labelWidth, 20, Component.literal(label));
+            field.setMaxLength(1024);
+            field.setValue(get.get());
+            field.setResponder(set);
+            tooltip(addRenderableWidget(field), "Use %ITEM% and %FLOOR% placeholders and & colour codes.");
+        });
     }
 
     private void rngTemplate(String label, Supplier<String> get, Consumer<String> set, String defaultValue, boolean full) {
@@ -409,6 +431,7 @@ public final class OverlaySettingsScreen extends Screen {
         graphics.horizontalLine(left, left + panelWidth - 1, bodyTop - 4, 0xFF455760);
         graphics.horizontalLine(left, left + panelWidth - 1, footer - 5, 0xFF455760);
         super.extractRenderState(graphics, mouseX, mouseY, delta);
+        RngMeterTracker.drawDropTitle(graphics);
     }
 
     @Override

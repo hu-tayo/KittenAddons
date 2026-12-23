@@ -22,6 +22,11 @@ public final class RngSettings {
     public String normalMessage = NORMAL_MESSAGE;
     public String fullMessage = FULL_MESSAGE;
     public String claimMessage = CLAIM_MESSAGE;
+    public boolean dropTitle = true;
+    public boolean dropSound = true;
+    public String dropTitleText = "&6%ITEM%";
+    public String dropSubtitleText = "&eRNG drop! %FLOOR% meter reset";
+    public int dropTitleSeconds = 3;
 
     // Capture groups are used by RngMeterParser. All patterns match stripped text.
     public Map<String, String> patterns = defaultPatterns();
@@ -60,6 +65,9 @@ public final class RngSettings {
         if (normalMessage == null) normalMessage = NORMAL_MESSAGE;
         if (fullMessage == null) fullMessage = FULL_MESSAGE;
         if (claimMessage == null) claimMessage = CLAIM_MESSAGE;
+        if (dropTitleText == null) dropTitleText = "&6%ITEM%";
+        if (dropSubtitleText == null) dropSubtitleText = "&eRNG drop! %FLOOR% meter reset";
+        dropTitleSeconds = Math.clamp(dropTitleSeconds, 1, 60);
         if (patterns == null) patterns = defaultPatterns();
         // Upgrade only the shipped 1.3.0 patterns; keep user-edited expressions.
         var old = Map.of(
