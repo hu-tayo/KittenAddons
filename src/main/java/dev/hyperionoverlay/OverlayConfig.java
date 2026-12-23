@@ -68,7 +68,7 @@ public final class OverlayConfig {
         if (allowedMobTypes == null) allowedMobTypes = defaults.allowedMobTypes;
         allowedMobTypes.removeIf(type -> type == null);
         extraRadius = clamp(extraRadius, 0, 1, 0.3);
-        opacity = clamp(opacity, 0.1, 1, 0.8);
+        opacity = clamp(opacity, 0, 1, 0.8);
         ringWidth = clamp(ringWidth, 0.02, 0.2, 0.12);
         readyThreshold = Math.max(0, readyThreshold);
         readyColor = Math.clamp(readyColor, 0, 0xFFFFFF);

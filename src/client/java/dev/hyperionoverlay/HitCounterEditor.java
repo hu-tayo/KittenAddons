@@ -24,21 +24,23 @@ final class HitCounterEditor extends Screen {
     @Override
     protected void init() {
         int x = width / 2 - 100;
-        addRenderableWidget(Button.builder(Component.literal("Reset"), button -> {
-            var defaults = new OverlayConfig();
-            var config = HyperionOverlayClient.config;
-            config.counterX = defaults.counterX;
-            config.counterY = defaults.counterY;
-            config.counterScale = defaults.counterScale;
-            config.breakdownX = defaults.breakdownX;
-            config.breakdownY = defaults.breakdownY;
-            config.breakdownScale = defaults.breakdownScale;
-            config.castsX = defaults.castsX;
-            config.castsY = defaults.castsY;
-            config.castsScale = defaults.castsScale;
-        }).bounds(x, 34, 96, 20).build());
+        addRenderableWidget(Button.builder(Component.literal("Reset"), button -> resetPositions()).bounds(x, 34, 96, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Done"), button -> onClose())
                 .bounds(x + 104, 34, 96, 20).build());
+    }
+
+    static void resetPositions() {
+        var defaults = new OverlayConfig();
+        var config = HyperionOverlayClient.config;
+        config.counterX = defaults.counterX;
+        config.counterY = defaults.counterY;
+        config.counterScale = defaults.counterScale;
+        config.breakdownX = defaults.breakdownX;
+        config.breakdownY = defaults.breakdownY;
+        config.breakdownScale = defaults.breakdownScale;
+        config.castsX = defaults.castsX;
+        config.castsY = defaults.castsY;
+        config.castsScale = defaults.castsScale;
     }
 
     @Override

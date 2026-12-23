@@ -7,6 +7,14 @@ import javax.imageio.ImageIO;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.CameraType;
+import net.minecraft.client.gui.components.AbstractSliderButton;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
+import org.lwjgl.glfw.GLFW;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -151,13 +159,72 @@ public final class OverlayGameTest implements FabricClientGameTest {
             context.setScreen(OverlaySettingsScreen::new);
             context.waitTicks(5);
             context.takeScreenshot("hyperion-settings");
+            context.runOnClient(mc -> {
+                var screen = mc.gui.screen();
+                var config = HyperionOverlayClient.config;
+                var radius = field(screen, "Radius offset");
+                clickField(screen, radius);
+                radius.setValue("0.53");
+                screen.keyPressed(new KeyEvent(GLFW.GLFW_KEY_ENTER, 0, 0));
+                check(config.extraRadius == 0.53 && radius.getValue().equals("0.53"), "Typed radius did not apply");
+                radius.setValue("1.5");
+                screen.mouseClicked(new MouseButtonEvent(0, 0, new MouseButtonInfo(0, 0)), false);
+                check(config.extraRadius == 1.0 && radius.getValue().equals("1.00"), "Radius was not clamped on click away");
+                clickField(screen, radius);
+                radius.setValue("invalid");
+                screen.keyPressed(new KeyEvent(GLFW.GLFW_KEY_ENTER, 0, 0));
+                check(config.extraRadius == 1.0 && radius.getValue().equals("1.00"), "Invalid radius was not reverted");
+
+                var slider = screen.children().stream().filter(AbstractSliderButton.class::isInstance)
+                        .map(AbstractSliderButton.class::cast).findFirst().orElseThrow();
+                screen.mouseClicked(new MouseButtonEvent(slider.getX() + 4, slider.getY() + 10, new MouseButtonInfo(0, 0)), false);
+                check(config.extraRadius == 0 && radius.getValue().equals("0.00"), "Slider did not update radius field");
+                screen.mouseReleased(new MouseButtonEvent(slider.getX() + 4, slider.getY() + 10, new MouseButtonInfo(0, 0)));
+                var opacity = field(screen, "Opacity");
+                clickField(screen, opacity);
+                opacity.setValue("0");
+                screen.keyPressed(new KeyEvent(GLFW.GLFW_KEY_ENTER, 0, 0));
+                check(config.opacity == 0, "Zero opacity was not accepted");
+            });
             context.clickScreenButton("Done");
             context.waitForScreen(null);
             context.setScreen(OverlaySettingsScreen::new);
-            context.clickScreenButton("Hit preview settings");
+            context.clickScreenButton("Hit preview");
             context.waitTicks(2);
             context.takeScreenshot("hyperion-hit-settings");
-            context.clickScreenButton("Edit counter positions and scale");
+            context.clickScreenButton("Casts");
+            context.clickScreenButton("+");
+            context.runOnClient(mc -> check(HyperionOverlayClient.config.castsWarningThreshold == 3, "Casts threshold increment failed"));
+            context.clickScreenButton("−");
+            context.runOnClient(mc -> check(HyperionOverlayClient.config.castsWarningThreshold == 2, "Casts threshold decrement failed"));
+            context.clickScreenButton("Colours");
+            context.takeScreenshot("hyperion-colour-settings");
+            context.clickScreenButton("Ring ready");
+            context.takeScreenshot("hyperion-colour-picker");
+            context.clickScreenButton("#FF5555");
+            context.runOnClient(mc -> {
+                var hex = field(mc.gui.screen(), "Hex colour");
+                check(HyperionOverlayClient.config.readyColor == 0xFF5555 && hex.getValue().equals("#FF5555"), "Preset did not update hex colour");
+                hex.setValue("#123ABC");
+                check(HyperionOverlayClient.config.readyColor == 0x123ABC, "Valid hex colour did not apply");
+                hex.setValue("#123ABG");
+                check(HyperionOverlayClient.config.readyColor == 0x123ABC, "Invalid hex colour overwrote the previous colour");
+            });
+            context.clickScreenButton("Done");
+            context.runOnClient(mc -> {
+                var screen = mc.gui.screen();
+                int originalWidth = screen.width, originalHeight = screen.height;
+                screen.resize(320, 180);
+                check(screen.children().stream().map(AbstractWidget.class::cast)
+                        .allMatch(w -> w.getX() >= 0 && w.getY() >= 0 && w.getRight() <= screen.width && w.getBottom() <= screen.height),
+                        "Settings widgets exceeded the resized screen");
+                for (int i = 0; i < 12; i++) screen.mouseScrolled(160, 90, 0, -1);
+                check(screen.children().stream().map(AbstractWidget.class::cast)
+                        .anyMatch(w -> w.getMessage().getString().equals("Separator")), "Scrolling did not reveal the final colour");
+                screen.resize(originalWidth, originalHeight);
+            });
+            context.clickScreenButton("HUD");
+            context.clickScreenButton("Open HUD editor");
             context.waitTicks(2);
             context.takeScreenshot("hyperion-counter-editor");
             context.runOnClient(mc -> {
@@ -179,10 +246,34 @@ public final class OverlayGameTest implements FabricClientGameTest {
             context.waitTicks(2);
             context.takeScreenshot("hyperion-counter-editor-moved");
             context.clickScreenButton("Done");
-            context.clickScreenButton("Done");
+            context.clickScreenButton("Reset positions & scale");
+            context.runOnClient(mc -> {
+                var config = HyperionOverlayClient.config;
+                var defaults = new OverlayConfig();
+                check(config.counterX == defaults.counterX && config.counterY == defaults.counterY
+                        && config.counterScale == defaults.counterScale, "HUD reset did not restore the counter");
+            });
+            context.clickScreenButton("Reset");
+            context.clickScreenButton("No");
+            context.runOnClient(mc -> check(HyperionOverlayClient.config.readyColor == 0x123ABC, "Cancelling reset changed settings"));
+            context.clickScreenButton("Reset");
+            context.clickScreenButton("Yes");
+            context.runOnClient(mc -> check(HyperionOverlayClient.config.readyColor == new OverlayConfig().readyColor
+                    && HyperionOverlayClient.config.opacity == new OverlayConfig().opacity, "Confirmed reset did not restore settings"));
             context.clickScreenButton("Done");
             context.waitForScreen(null);
         }
+    }
+
+    private static EditBox field(Screen screen, String label) {
+        return screen.children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast)
+                .filter(box -> box.getMessage().getString().equals(label)).findFirst().orElseThrow();
+    }
+
+    private static void clickField(Screen screen, EditBox field) {
+        var event = new MouseButtonEvent(field.getX() + 5, field.getY() + 10, new MouseButtonInfo(0, 0));
+        check(screen.mouseClicked(event, false), "Number field did not accept focus");
+        screen.mouseReleased(event);
     }
 
     private static void testHitGeometry() {

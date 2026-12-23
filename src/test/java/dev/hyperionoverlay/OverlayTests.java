@@ -28,6 +28,7 @@ class OverlayTests {
         var config = new OverlayConfig();
         config.enabled = false;
         config.extraRadius = 0.75;
+        config.opacity = 0;
         config.hypixelOnly = false;
         config.ignoreInvisibleMobs = false;
         config.hitOutlines = false;
@@ -49,6 +50,7 @@ class OverlayTests {
         assertFalse(loaded.hypixelOnly);
         assertFalse(loaded.ignoreInvisibleMobs);
         assertEquals(6.75, loaded.radius());
+        assertEquals(0, loaded.opacity);
         assertFalse(loaded.hitOutlines);
         assertFalse(loaded.mobFilter);
         assertEquals(java.util.List.of("minecraft:pig"), loaded.allowedMobTypes);
