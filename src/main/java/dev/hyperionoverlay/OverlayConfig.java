@@ -47,6 +47,10 @@ public final class OverlayConfig {
     public List<String> allowedMobTypes = new ArrayList<>(List.of(
             "minecraft:bat", "minecraft:rabbit", "minecraft:cow",
             "minecraft:chicken", "minecraft:wolf", "minecraft:sheep"));
+    public enum OutlineStyle { OUTLINE, FILLED, FILLED_OUTLINE }
+    public OutlineStyle outlineStyle = OutlineStyle.FILLED_OUTLINE;
+    public double outlineThickness = 0.04;
+    public double fillOpacity = 0.30;
     public int hitOutlineColor = 0xFFAA00;
     public double counterX = 0.54;
     public double counterY = 0.5;
@@ -73,6 +77,9 @@ public final class OverlayConfig {
         readyThreshold = Math.max(0, readyThreshold);
         readyColor = Math.clamp(readyColor, 0, 0xFFFFFF);
         ringColor = Math.clamp(ringColor, 0, 0xFFFFFF);
+        if (outlineStyle == null) outlineStyle = OutlineStyle.FILLED_OUTLINE;
+        outlineThickness = clamp(outlineThickness, 0.01, 0.20, 0.04);
+        fillOpacity = clamp(fillOpacity, 0, 1, 0.30);
         hitOutlineColor = Math.clamp(hitOutlineColor, 0, 0xFFFFFF);
         breakdownCowColor = Math.clamp(breakdownCowColor, 0, 0xFFFFFF);
         breakdownSheepColor = Math.clamp(breakdownSheepColor, 0, 0xFFFFFF);

@@ -28,6 +28,13 @@ import net.minecraft.world.phys.Vec3;
 public final class OverlayGameTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
+        context.runOnClient(mc -> {
+            try {
+                Class.forName("dev.hyperionoverlay.HitBoxRenderer", true, HitBoxRenderer.class.getClassLoader());
+            } catch (ClassNotFoundException ex) {
+                throw new AssertionError("Hit box renderer missing", ex);
+            }
+        });
         try (var world = context.worldBuilder().create()) {
             testItemDetection(context);
             testHitGeometry();

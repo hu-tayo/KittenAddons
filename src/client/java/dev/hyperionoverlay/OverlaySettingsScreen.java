@@ -154,7 +154,22 @@ public final class OverlaySettingsScreen extends Screen {
         pair(toggle("Mob filter", "Only count and outline the configured mob types.", () -> c.mobFilter, v -> c.mobFilter = v),
                 toggle("Mob breakdown", "Show hit counts by mob type.", () -> c.mobBreakdown, v -> c.mobBreakdown = v));
         rows.add(toggle("Ignore invisible mobs", "Exclude invisible mobs such as dungeon door bats.", () -> c.ignoreInvisibleMobs, v -> c.ignoreInvisibleMobs = v));
+        rows.add((x, y, w) -> tooltip(addRenderableWidget(Button.builder(Component.literal("Outline style: " + styleLabel(c.outlineStyle)), b -> {
+            var styles = OverlayConfig.OutlineStyle.values();
+            c.outlineStyle = styles[(c.outlineStyle.ordinal() + 1) % styles.length];
+            b.setMessage(Component.literal("Outline style: " + styleLabel(c.outlineStyle)));
+        }).bounds(x, y, w, 20).build()), "Choose edges, filled faces, or both."));
+        rows.add(slider("Outline thickness", "Set the box edge thickness in blocks.", 0.01, 0.20, 2, "", () -> c.outlineThickness, v -> c.outlineThickness = v));
+        rows.add(slider("Fill opacity", "Set the opacity of the box faces.", 0, 100, 0, "%", () -> c.fillOpacity * 100, v -> c.fillOpacity = v / 100));
         rows.add(colour("Outline colour", "Colour of the hit preview mob outlines.", () -> c.hitOutlineColor, v -> c.hitOutlineColor = v));
+    }
+
+    private static String styleLabel(OverlayConfig.OutlineStyle style) {
+        return switch (style) {
+            case OUTLINE -> "Outline";
+            case FILLED -> "Filled";
+            case FILLED_OUTLINE -> "Filled outline";
+        };
     }
 
     private void castsOptions() {

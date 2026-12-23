@@ -15,6 +15,7 @@ public final class OverlayRenderer {
     private record RingState(Vec3 feet, double radius, double width, int color) {}
 
     public static void extract(LevelExtractionContext context) {
+        HitBoxRenderer.extract(context);
         // Explicitly clear per frame so switching items/worlds cannot leave a stale ring.
         context.levelState().setData(RING, null);
         Minecraft mc = Minecraft.getInstance();
@@ -57,6 +58,7 @@ public final class OverlayRenderer {
         return Double.isFinite(best) ? best : feet.y;
     }
     public static void render(LevelRenderContext context) {
+        HitBoxRenderer.render(context);
         RingState ring = context.levelState().getData(RING);
         if (ring == null) return;
         Vec3 camera = context.levelState().cameraRenderState.pos;
