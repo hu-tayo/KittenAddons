@@ -1,7 +1,0 @@
-{
-  "required": true,
-  "package": "dev.hyperionoverlay.mixin",
-  "compatibilityLevel": "JAVA_25",
-  "client": ["ActionBarPacketMixin", "ChatComponentMixin", "RewardChestMixin"],
-  "injectors": { "defaultRequire": 1 }
-}

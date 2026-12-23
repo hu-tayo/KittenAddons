@@ -7,7 +7,7 @@ repositories { mavenCentral() }
 loom {
     splitEnvironmentSourceSets()
     mods {
-        'hyperion_overlay' {
+        'kittenaddons' {
             sourceSet sourceSets.main
             sourceSet sourceSets.client
         }
@@ -41,7 +41,7 @@ jar { from('LICENSE') }
 fabricApi {
     configureTests {
         createSourceSet = true
-        modId = 'hyperion_overlay_test'
+        modId = 'kittenaddons_test'
         enableGameTests = false
         enableClientGameTests = true
     }

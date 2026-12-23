@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "dev.kittenaddons.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["ActionBarPacketMixin", "ChatComponentMixin", "RewardChestMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

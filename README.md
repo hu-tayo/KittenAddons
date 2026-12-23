@@ -1,4 +1,4 @@
-# Hyperion Overlay — Minecraft 26.2 / Fabric
+# KittenAddons — Minecraft 26.2 / Fabric
 
 A client-side cyan circle beneath your feet while holding Hyperion. The default outer radius is **6.3 blocks**, adjustable from **6.0 to 7.0**. The overlay follows your current position continuously, including before right-clicking.
 
@@ -8,27 +8,30 @@ The hit preview outlines nearby living mobs that intersect the configured range 
 
 1. Install **Fabric Loader 0.20.1 or newer** for **Minecraft Java Edition 26.2**, using Java 25 or newer.
 2. Install [Fabric API 0.161.2+26.2](https://modrinth.com/mod/fabric-api/versions?g=26.2) or a later Fabric API release explicitly compatible with 26.2.
-3. Put `hyperion-overlay-1.3.0.jar` and the Fabric API jar in the `mods` folder of that Minecraft installation. Do not install the source ZIP or sources jar.
+3. Put `kittenaddons-2.0.0.jar` and the Fabric API jar in the `mods` folder of that Minecraft installation. Do not install the source ZIP or sources jar.
 4. Launch the Fabric 26.2 profile, join Hypixel SkyBlock, and hold Hyperion in your main hand.
-5. Press **H** or type **`/hypeoverlay`** to open settings. Rebind H under Options → Controls → Key Binds → Hyperion Overlay if another mod uses it.
+5. Press **H** or type **`/kittenaddons`** (or **`/ka`**) to open settings. Rebind H under Options → Controls → Key Binds → KittenAddons if another mod uses it.
 
 ## Controls
 
 | Control | Effect |
 | --- | --- |
-| H or `/hypeoverlay` | Open the tabbed settings screen |
+| H, `/kittenaddons`, `/ka`, or `/hypeoverlay` | Open settings |
+| Dungeons | Expand Hyperion Overlay or RNG Tracker and configure each module |
+| Appearance | Configure the settings accent and key |
 | Ring | Enable the ring, change radius, opacity and line width, and configure grounding and preview |
 | Hit preview | Configure outlines, mob counting, filtering, breakdown and outline colour |
 | Casts | Toggle remaining casts and set the red warning threshold |
 | Colours | Choose ready, not-ready and mob breakdown colours using presets or hex values |
-| HUD | Open the HUD editor to drag and resize all three displays, or reset their positions and scales |
-| `/hypeoverlay toggle` | Enable/disable the ring |
-| `/hypeoverlay radius 6.3` | Set the total radius, between 6 and 7 blocks |
-| `/hypeoverlay preview` | Toggle a session-only preview, ignoring weapon/server filters |
-| `/hypeoverlay status` | Show current settings |
+| HUD | Open the HUD editor to drag and resize the mob counter, breakdown, casts and RNG displays, or reset their positions and scales |
+| RNG Tracker | Configure the meter HUD, run messages, titles, sounds and text matching patterns |
+| `/kittenaddons toggle` | Enable/disable the ring |
+| `/kittenaddons radius 6.3` | Set the total radius, between 6 and 7 blocks |
+| `/kittenaddons preview` | Toggle a session-only preview, ignoring weapon/server filters |
+| `/kittenaddons status` | Show current settings |
 | Optional “Toggle radius ring” key binding | Toggle without opening chat; unbound by default |
 
-Settings save to `config/hyperion-overlay.json`. The radius slider adds 0.00–1.00 to the base six blocks. Type exact slider values in the adjacent field and press Enter or click away to apply. Hover over settings for tooltips. Preview still respects the master Ring switch and F1; it resets when you disconnect. To preview locally, enter a singleplayer world, enable Preview, and look slightly down or use third-person view. Close the settings screen to see the ring clearly. Looking straight down in first-person can put the entire six-block perimeter outside your field of view.
+Settings save to `config/kittenaddons/hyperion.json` and RNG progress to `config/kittenaddons/rng-meter.json`. On first launch after an upgrade, existing `config/hyperion-overlay.json` and `config/hyperion-rng-meter.json` are copied if the new files are missing. The originals are retained as backups. All existing `/hypeoverlay` subcommands are available through each alias. Remove the previous mod jar when upgrading. The radius slider adds 0.00–1.00 to the base six blocks. Type exact slider values in the adjacent field and press Enter or click away to apply. Hover over settings for tooltips. Preview still respects the master Ring switch and F1; it resets when you disconnect. To preview locally, enter a singleplayer world, enable Preview, and look slightly down or use third-person view. Close the settings screen to see the ring clearly. Looking straight down in first-person can put the entire six-block perimeter outside your field of view.
 
 ## What the circle means
 
@@ -38,7 +41,7 @@ The ring follows the player's horizontal position, 0.035 blocks above the select
 
 The ring appears anywhere on Hypixel while holding a recognized Hyperion. With Ground to blocks ON (the default), the entire ring stays horizontal at the highest supporting collision surface directly under the player. It scans up to seven blocks downward, so jumping keeps the ring on the floor. It handles individual collision boxes, including slabs and stairs. If no ground is found within seven blocks, it falls back to foot height. Turning Ground to blocks OFF restores foot-height rendering. The ring does not bend around terrain along its perimeter. Terrain occludes it, and F1 hides it. First-person view shows only the part inside your camera's field of view. It is hidden while dead or spectating.
 
-Boss detection uses the sidebar dungeon name and floor and the first Thorn boss chat message. The matching text is configurable in `config/hyperion-overlay.json`: `dungeonName`, `f4FloorName`, `m4FloorName`, `thornBossPrefix`, and `dungeonRunEndMessages`. Search `logs/latest.log` for `[LocationDebug]` to see floor changes, boss chat, and when the fight starts or ends.
+The RNG tracker detects dungeon context from chat, the sidebar and the optional Hypixel Mod API. Its matching patterns can be edited under RNG Tracker → Patterns.
 
 Weapon detection first reads `HYPERION` from item custom data, including nested `ExtraAttributes`. When custom data has no item ID, it requires both the Hyperion name and Wither Impact/Implosion ability lore. It supports Hyperion specifically, not other Necron blade variants. A recognized but unscrolled Hyperion can still show the guide; the overlay is not an ability-readiness indicator.
 
@@ -55,7 +58,7 @@ Use a **JDK 25** with `JAVA_HOME` set appropriately. Dependencies and Gradle dow
 .\gradlew.bat runClientGameTest
 ```
 
-On Linux/macOS, use `chmod +x gradlew` and `./gradlew` instead. The installable jar is `build/libs/hyperion-overlay-1.3.0.jar`.
+On Linux/macOS, use `chmod +x gradlew` and `./gradlew` instead. The installable jar is `build/libs/kittenaddons-2.0.0.jar`.
 
 The build uses pinned Loom 1.17.21, Gradle 9.5.1, Loader 0.20.1, Fabric API 0.161.2+26.2, and Minecraft 26.2. It uses Fabric extraction/render events, Minecraft's depth-tested translucent quad pipeline for the ring, and vanilla entity outline render states for the hit preview. The counter uses Fabric's HUD element registry. It contains no raw OpenGL calls, server commands, or gameplay automation.
 
