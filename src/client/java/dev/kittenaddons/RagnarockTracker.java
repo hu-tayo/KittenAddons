@@ -118,6 +118,7 @@ public final class RagnarockTracker {
         } else if (CHANNEL.actionBar(line, now)) {
             pending = new Completion(cast, now);
             cast = null;
+            RagnarockWindowTracker.start(mc, now);
         } else if (!CHANNEL.active()) {
             cancel("action bar interrupted the channel");
         }
@@ -142,6 +143,7 @@ public final class RagnarockTracker {
             mc.execute(() -> complete(mc, completion));
         }
         if (checkChannel(mc) && CHANNEL.expired(Util.getMillis())) cancel("action bar confirmation timed out");
+        RagnarockWindowTracker.tick(mc, Util.getMillis());
     }
 
     private static boolean checkChannel(Minecraft mc) {
@@ -208,6 +210,7 @@ public final class RagnarockTracker {
         CHANNEL.cancel();
         if (pending != null) LOGGER.info("[RagDebug] party message SKIPPED: module disabled or disconnected");
         pending = null;
+        RagnarockWindowTracker.clear();
         buffUntil = 0;
         debugStarted = -Ragnarock.CastState.WINDOW - 1;
     }

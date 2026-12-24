@@ -113,6 +113,13 @@ final class Modules {
         add(text("Local chat format", "Use %STRENGTH% and & colour codes.", () -> rag.chatFormat, v -> rag.chatFormat = v, 1024));
         add(toggle("Party chat", "Announce the Strength gain with /pc, at most once every 20 seconds.", () -> rag.partyChat, v -> rag.partyChat = v));
         add(text("Party chat format", "Use %STRENGTH%. Enter the message without /pc.", () -> rag.partyFormat, v -> rag.partyFormat = v, 256));
+        section("Window damage");
+        add(toggle("Show Rag window damage", "Report nearby damage during the ten-second buff in local chat.",
+                () -> rag.windowDamage, v -> rag.windowDamage = v));
+        add(toggle("Announce Rag window to party", "Also announce the window result in party chat.",
+                () -> rag.windowParty, v -> rag.windowParty = v));
+        add(slider("Detection radius", "Maximum distance to nearby damage numbers.", 10, 60, 0, " blocks",
+                () -> rag.windowRadius, v -> rag.windowRadius = v));
         section("HUD");
         add(toggle("Buff timer", "Show the remaining duration of the Strength buff.", () -> rag.hud, v -> rag.hud = v));
         add(action("Edit HUD", "Move and resize the Ragnarock timer.",
