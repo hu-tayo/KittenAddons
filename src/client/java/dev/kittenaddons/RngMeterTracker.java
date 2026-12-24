@@ -411,6 +411,7 @@ public final class RngMeterTracker {
             debug("Score parsed: {} ({}) (ignored: duplicate or unknown floor)", score.score(), score.rank());
             return;
         }
+        DungeonSessionStatsModule.record(floor, score);
         var meter = profile().meter(floor);
         long progress = meter.current;
         meter.record(score.gained());

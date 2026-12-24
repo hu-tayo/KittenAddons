@@ -112,6 +112,16 @@ final class Modules {
                 colour("Accent colour", "Default colour of the breakdown and scan progress.", () -> blood.accentColor, v -> blood.accentColor = v));
         add(action("Edit Blood Rush HUD", "Move and resize the Blood Rush Counter.",
                 screen -> Minecraft.getInstance().gui.setScreen(new HitCounterEditor(screen))));
+        module("Dungeon Session Stats", "Compare scores and S+ rates by floor for this client session", "Dungeons",
+                () -> c.dungeonSessionStats, v -> {
+                    c.dungeonSessionStats = v;
+                    if (!v) DungeonSessionStatsModule.clear();
+                });
+        section("Session");
+        add(action("Show session stats", "Print scored run totals and score ranges in chat. Requires RNG Tracker.",
+                screen -> { if (c.dungeonSessionStats) { DungeonSessionStatsModule.show(); screen.onClose(); } }));
+        add(action("Clear session stats", "Clear the current profile's session totals.",
+                screen -> { if (c.dungeonSessionStats) { DungeonSessionStatsModule.clearProfile(); screen.onClose(); } }));
         var rag = c.ragnarock;
         module("Ragnarock", "Track the Ragnarock weapon’s Strength buff", "Dungeons", () -> rag.enabled, v -> {
             rag.enabled = v;

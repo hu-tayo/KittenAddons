@@ -34,6 +34,7 @@ public final class OverlayConfig {
     public boolean hypixelOnly = true;
     public boolean ignoreInvisibleMobs = true;
     public boolean groundToBlocks = true;
+    boolean dungeonSessionStats;
     public boolean hitOutlines = true;
     public boolean hitCounter = true;
     public boolean readyRingColor = true;
