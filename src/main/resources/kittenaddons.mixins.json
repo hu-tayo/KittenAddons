@@ -2,6 +2,6 @@
   "required": true,
   "package": "dev.kittenaddons.mixin",
   "compatibilityLevel": "JAVA_25",
-  "client": ["CameraFovMixin", "ActionBarPacketMixin", "ChatComponentMixin", "RewardChestMixin", "ClickOutsideMixin", "RecipeBookAccessor", "RecipeBookSearchAccessor", "RecipeBookClickMixin", "BloodRushChunkMixin"],
+  "client": ["CameraFovMixin", "ActionBarPacketMixin", "ChatComponentMixin", "RewardChestMixin", "ClickOutsideMixin", "RecipeBookAccessor", "RecipeBookSearchAccessor", "RecipeBookClickMixin", "BloodRushChunkMixin", "RagnarockUseMixin", "RagnarockDamageMixin", "RagnarockSoundMixin"],
   "injectors": { "defaultRequire": 1 }
 }

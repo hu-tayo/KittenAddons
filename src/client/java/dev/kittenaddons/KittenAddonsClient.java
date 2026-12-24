@@ -51,6 +51,7 @@ public final class KittenAddonsClient implements ClientModInitializer {
         }
         RngMeterTracker.load();
         BloodRushTracker.initialize();
+        RagnarockTracker.register();
         ClientReceiveMessageEvents.GAME.register(RngMeterTracker::receive);
         ClientReceiveMessageEvents.GAME_CANCELED.register(RngMeterTracker::receiveCanceled);
         ClientReceiveMessageEvents.GAME.register(BloodRushTracker::receive);
@@ -88,6 +89,7 @@ public final class KittenAddonsClient implements ClientModInitializer {
             CastsHud.tick(mc);
             RngMeterTracker.tick(mc);
             BloodRushTracker.tick(mc);
+            RagnarockTracker.tick(mc);
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> {
             preview = false;
@@ -97,6 +99,7 @@ public final class KittenAddonsClient implements ClientModInitializer {
             CastsHud.clear();
             RngMeterTracker.clear();
             BloodRushTracker.clear();
+            RagnarockTracker.clear();
         });
         LevelExtractionEvents.END_EXTRACTION.register(OverlayRenderer::extract);
         LevelRenderEvents.COLLECT_SUBMITS.register(OverlayRenderer::render);
@@ -110,6 +113,8 @@ public final class KittenAddonsClient implements ClientModInitializer {
                 Identifier.fromNamespaceAndPath("kittenaddons", "rng_meter"), RngMeterHud::extract);
         HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR,
                 Identifier.fromNamespaceAndPath("kittenaddons", "blood_rush"), BloodRushHud::extract);
+        HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR,
+                Identifier.fromNamespaceAndPath("kittenaddons", "ragnarock"), RagnarockHud::extract);
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registry) -> {
             for (String name : new String[]{"kittenaddons", "ka", "hypeoverlay"}) dispatcher.register(
                 literal(name).requires(FabricClientCommandSource::attended)

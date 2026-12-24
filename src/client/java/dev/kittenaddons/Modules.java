@@ -104,6 +104,24 @@ final class Modules {
                 colour("Accent colour", "Default colour of the breakdown and scan progress.", () -> blood.accentColor, v -> blood.accentColor = v));
         add(action("Edit Blood Rush HUD", "Move and resize the Blood Rush Counter.",
                 screen -> Minecraft.getInstance().gui.setScreen(new HitCounterEditor(screen))));
+        var rag = c.ragnarock;
+        module("Ragnarock", "Track the Ragnarock weapon’s Strength buff", "Dungeons", () -> rag.enabled, v -> {
+            rag.enabled = v;
+            if (!v) RagnarockTracker.clear();
+        });
+        section("Messages");
+        add(text("Local chat format", "Use %STRENGTH% and & colour codes.", () -> rag.chatFormat, v -> rag.chatFormat = v, 1024));
+        add(toggle("Party chat", "Announce the Strength gain when party membership is known.", () -> rag.partyChat, v -> rag.partyChat = v));
+        add(text("Party chat format", "Use %STRENGTH%. Enter the message without /pc.", () -> rag.partyFormat, v -> rag.partyFormat = v, 256));
+        section("HUD");
+        add(toggle("Buff timer", "Show the remaining duration of the Strength buff.", () -> rag.hud, v -> rag.hud = v));
+        add(action("Edit HUD", "Move and resize the Ragnarock timer.",
+                screen -> Minecraft.getInstance().gui.setScreen(new HitCounterEditor(screen))));
+        section("Detection");
+        add(toggle("Debug logging", "Log nearby sounds and incoming chat for five seconds after each Ragnarock right-click.",
+                () -> rag.debug, v -> rag.debug = v));
+        add(text("Completion sound ID", "Enter a verified sound ID. Leave blank to use the three-second damage-free channel.",
+                () -> rag.completionSound, v -> rag.completionSound = v, 256));
     }
 
     private void ringOptions() {

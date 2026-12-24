@@ -8,7 +8,7 @@ The hit preview outlines nearby living mobs that intersect the configured range 
 
 1. Install **Fabric Loader 0.20.1 or newer** for **Minecraft Java Edition 26.2**, using Java 25 or newer.
 2. Install [Fabric API 0.161.2+26.2](https://modrinth.com/mod/fabric-api/versions?g=26.2) or a later Fabric API release explicitly compatible with 26.2.
-3. Put `kittenaddons-2.2.8.jar` and the Fabric API jar in the `mods` folder of that Minecraft installation. Do not install the source ZIP or sources jar.
+3. Put `kittenaddons-2.3.0.jar` and the Fabric API jar in the `mods` folder of that Minecraft installation. Do not install the source ZIP or sources jar.
 4. Launch the Fabric 26.2 profile, join Hypixel SkyBlock, and hold Hyperion in your main hand.
 5. Press **H** or type **`/kittenaddons`** (or **`/ka`**) to open settings. Rebind H under Options → Controls → Key Binds → KittenAddons if another mod uses it.
 
@@ -26,6 +26,7 @@ The hit preview outlines nearby living mobs that intersect the configured range 
 | HUD | Open the HUD editor to drag and resize the mob counter, breakdown, casts and RNG displays, or reset their positions and scales |
 | `/kittenaddons hud`, `/ka hud`, or `/hypeoverlay hud` | Open the HUD editor directly |
 | RNG Tracker | Configure the meter HUD, run messages, titles, sounds and text matching patterns |
+| Ragnarock | Configure Strength announcements, the buff timer, and cast diagnostics |
 | `/kittenaddons toggle` | Enable/disable the ring |
 | `/kittenaddons radius 6.3` | Set the total radius, between 6 and 7 blocks |
 | `/kittenaddons preview` | Toggle a session-only preview, ignoring weapon/server filters |
@@ -50,6 +51,12 @@ The Hypixel filter recognizes `hypixel.net` and its subdomains, with an optional
 
 Hit preview uses the same configured radius as the ring. From the player's actual feet, it checks the distance to each axis of a mob's bounding box, including touching edges. This creates a cubical range even though the ring draws a circle. Players, armor stands and dead entities are excluded. Hit preview respects the held-item and Hypixel filters, and its outlines and counter each have their own switch. The counter is anchored to a fraction of the screen dimensions and defaults to the right of the crosshair. Its position, scale, and outline color persist in the config.
 
+## Ragnarock
+
+Find **Ragnarock** under **Dungeons**. Right-click with Ragnarock in your main hand to track the channel and announce the Strength bonus after it completes. Use `%STRENGTH%` in either message and `&` colour codes in the local message. Party announcements are on by default and require a Hypixel party membership message in the current session. If a party was already active, `/party list` refreshes that status.
+
+Enable **Buff timer** to see the ten-second countdown and use **Edit HUD** to position it. Enable **Debug logging** to capture incoming chat and nearby sound IDs, volumes, and pitches in `logs/latest.log` under `[RagDebug]`. If you verify a completion sound, enter its ID in **Completion sound ID**. The default uses the three-second damage-free channel.
+
 ## Build and test
 
 Use a **JDK 25** with `JAVA_HOME` set appropriately. Dependencies and Gradle download automatically on the first build.
@@ -59,9 +66,9 @@ Use a **JDK 25** with `JAVA_HOME` set appropriately. Dependencies and Gradle dow
 .\gradlew.bat runClientGameTest
 ```
 
-On Linux/macOS, use `chmod +x gradlew` and `./gradlew` instead. The installable jar is `build/libs/kittenaddons-2.2.8.jar`.
+On Linux/macOS, use `chmod +x gradlew` and `./gradlew` instead. The installable jar is `build/libs/kittenaddons-2.3.0.jar`.
 
-The build uses pinned Loom 1.17.21, Gradle 9.5.1, Loader 0.20.1, Fabric API 0.161.2+26.2, and Minecraft 26.2. It uses Fabric extraction/render events, Minecraft's depth-tested translucent quad pipeline for the ring, and vanilla entity outline render states for the hit preview. The counter uses Fabric's HUD element registry. It contains no raw OpenGL calls, server commands, or gameplay automation.
+The build uses pinned Loom 1.17.21, Gradle 9.5.1, Loader 0.20.1, Fabric API 0.161.2+26.2, and Minecraft 26.2. It uses Fabric extraction/render events, Minecraft's depth-tested translucent quad pipeline for the ring, and vanilla entity outline render states for the hit preview. The counter uses Fabric's HUD element registry.
 
 Unit tests cover configuration limits, corrupt files, persistence, closed ring geometry, and server filtering. The separate client game-test mod checks item recognition, launches a local world, and captures first-person, third-person, hidden-ring, and settings screenshots. Test code is excluded from the distributable jar. See `VALIDATION.md` for the checks actually run on this release and remaining limitations.
 

@@ -70,6 +70,7 @@ public final class OverlayConfig {
     public double counterScale = 1.0;
     public RngSettings rng = new RngSettings();
     BloodRushSettings bloodRush = new BloodRushSettings();
+    RagnarockSettings ragnarock = new RagnarockSettings();
 
     public int ringColorForCount(int count) {
         return readyRingColor && hitCounter && count >= 0 && count >= readyThreshold ? readyColor : ringColor;
@@ -95,6 +96,8 @@ public final class OverlayConfig {
         rng.sanitize();
         if (bloodRush == null) bloodRush = defaults.bloodRush;
         bloodRush.sanitize();
+        if (ragnarock == null) ragnarock = defaults.ragnarock;
+        ragnarock.sanitize();
         accentColor = Math.clamp(accentColor, 0, 0xFFFFFF);
         if (allowedMobTypes == null) allowedMobTypes = defaults.allowedMobTypes;
         allowedMobTypes.removeIf(type -> type == null);

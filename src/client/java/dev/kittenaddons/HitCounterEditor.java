@@ -16,6 +16,7 @@ final class HitCounterEditor extends Screen {
     private boolean draggingBreakdown;
     private boolean draggingRng;
     private boolean draggingBloodRush;
+    private boolean draggingRagnarock;
     private double grabX, grabY;
 
     HitCounterEditor(Screen parent) {
@@ -49,6 +50,9 @@ final class HitCounterEditor extends Screen {
         config.bloodRush.x = defaults.bloodRush.x;
         config.bloodRush.y = defaults.bloodRush.y;
         config.bloodRush.scale = defaults.bloodRush.scale;
+        config.ragnarock.x = defaults.ragnarock.x;
+        config.ragnarock.y = defaults.ragnarock.y;
+        config.ragnarock.scale = defaults.ragnarock.scale;
     }
 
     @Override
@@ -72,6 +76,11 @@ final class HitCounterEditor extends Screen {
         var bloodRush = bloodRushBounds();
         graphics.outline(bloodRush.x() - 1, bloodRush.y() - 1, bloodRush.width() + 2, bloodRush.height() + 2, 0xFF55EEFF);
         BloodRushHud.draw(graphics, font, BloodRushHud.sample());
+        if (RagnarockTracker.settings().enabled) {
+            var rag = ragnarockBounds();
+            graphics.outline(rag.x() - 1, rag.y() - 1, rag.width() + 2, rag.height() + 2, 0xFF55EEFF);
+            RagnarockHud.draw(graphics, font, RagnarockHud.SAMPLE);
+        }
     }
 
     private HitCounterHud.Bounds counterBounds() { return HitCounterHud.bounds(font, SAMPLE, width, height); }
@@ -81,15 +90,18 @@ final class HitCounterEditor extends Screen {
     private HitCounterHud.Bounds castsBounds() { return CastsHud.bounds(font, CASTS_SAMPLE, width, height); }
     private HitCounterHud.Bounds rngBounds() { return RngMeterHud.bounds(font, RngMeterHud.SAMPLE, width, height); }
     private HitCounterHud.Bounds bloodRushBounds() { return BloodRushHud.bounds(font, BloodRushHud.sample(), width, height); }
+    private HitCounterHud.Bounds ragnarockBounds() { return RagnarockHud.bounds(font, RagnarockHud.SAMPLE, width, height); }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         var bounds = castsBounds();
+        draggingRagnarock = RagnarockTracker.settings().enabled && ragnarockBounds().contains(event.x(), event.y());
         draggingBloodRush = bloodRushBounds().contains(event.x(), event.y());
         draggingRng = rngBounds().contains(event.x(), event.y());
         draggingCasts = !draggingRng && bounds.contains(event.x(), event.y());
         draggingBreakdown = !draggingRng && !draggingCasts && breakdownBounds().contains(event.x(), event.y());
-        if (draggingBloodRush) bounds = bloodRushBounds();
+        if (draggingRagnarock) bounds = ragnarockBounds();
+        else if (draggingBloodRush) bounds = bloodRushBounds();
         else if (draggingRng) bounds = rngBounds();
         else if (draggingBreakdown) bounds = breakdownBounds();
         else if (!draggingCasts) bounds = counterBounds();
@@ -106,7 +118,10 @@ final class HitCounterEditor extends Screen {
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
         if (dragging && event.button() == 0) {
             var config = KittenAddonsClient.config;
-            if (draggingBloodRush) {
+            if (draggingRagnarock) {
+                config.ragnarock.x = Math.clamp((event.x() - grabX) / width, 0, 1);
+                config.ragnarock.y = Math.clamp((event.y() - grabY) / height, 0, 1);
+            } else if (draggingBloodRush) {
                 config.bloodRush.x = Math.clamp((event.x() - grabX) / width, 0, 1);
                 config.bloodRush.y = Math.clamp((event.y() - grabY) / height, 0, 1);
             } else if (draggingRng) {
@@ -138,6 +153,11 @@ final class HitCounterEditor extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+        var rag = RagnarockTracker.settings();
+        if (rag.enabled && ragnarockBounds().contains(mouseX, mouseY)) {
+            rag.scale = Math.clamp(Math.round((rag.scale + vertical * 0.1) * 10) / 10.0, 0.5, 3);
+            return true;
+        }
         if (bloodRushBounds().contains(mouseX, mouseY)) {
             var blood = KittenAddonsClient.config.bloodRush;
             blood.scale = Math.clamp(Math.round((blood.scale + vertical * 0.1) * 10) / 10.0, 0.5, 3);
