@@ -31,6 +31,10 @@ I checked the published feature lists for [Odin](https://modrinth.com/project/od
 
 Enable Dungeon Drop Streaks and RNG Meter in `/ka`, then open a floor's RNG Meter with a selected reward. Finish a scored run and check local chat. Use **Show tracked streaks** to see counts after relogging or to compare normal and Master Mode floors. When the RNG tracker detects your selected drop, that floor's streak should reset.
 
+**Dungeon Floor Notes (2.5.2).** Odin has position and phase waypoints, Devonian has route and lobby displays, Athen has carry and party tools, SkyBlockPv shows profiles, and BirdAddon shows M4 waypoints. Their listed features did not include a floor-specific personal reminder triggered by a dungeon entry announcement. Notes use the entry message and ignore repeats for the same floor within ten seconds. A reconnect without an entry announcement does not trigger a note.
+
+Enable Dungeon Floor Notes in `/ka` and enter a reminder under F4 or any other floor you intend to play. Join that floor and check local chat. Try a different note on the Master Mode version and leave a floor blank to test silence. The build and unit tests passed.
+
 ## Final verification
 
 Pending.
