@@ -34,7 +34,7 @@ class BloodRushCounterTest {
         assertEquals(0, counter.counts(FULL_SCAN).wither());
         assertEquals(1, counter.counts(FULL_SCAN).left());
         counter.receive(BloodRushCounter.parse("The BLOOD DOOR has been opened!"), 1000);
-        counter.opened(4, 1100);
+        counter.markOpened(4);
         counter.discover(5, WITHER);
         assertEquals(new BloodRushCounter.Counts(0, 0, 28), counter.counts(28));
         assertFalse(counter.hidden(3999));
@@ -42,19 +42,21 @@ class BloodRushCounterTest {
     }
 
     @Test
-    void deduplicatesWorldAndChatInEitherOrder() {
+    void tracksDoorPositionsWithoutChangingTheChatCountdown() {
         for (boolean chatFirst : new boolean[]{false, true}) {
             var counter = new BloodRushCounter();
             counter.discover(1, WITHER);
             counter.discover(2, WITHER);
             if (chatFirst) counter.receive(WITHER, 1000);
-            counter.opened(1, 1050);
-            counter.opened(1, 1050);
+            assertTrue(counter.markOpened(1));
+            assertFalse(counter.markOpened(1));
+            assertEquals(chatFirst ? 1 : 2, counter.counts(FULL_SCAN).wither());
             if (!chatFirst) counter.receive(WITHER, 1100);
             assertFalse(counter.discover(1, WITHER));
             assertEquals(1, counter.counts(FULL_SCAN).wither());
-            // A hidden second message can still be observed through the second door's blocks.
-            counter.opened(2, 2000);
+            counter.receive(WITHER, 2000);
+            assertEquals(0, counter.counts(FULL_SCAN).wither());
+            assertTrue(counter.markOpened(2));
             assertEquals(0, counter.counts(FULL_SCAN).wither());
         }
     }
@@ -64,7 +66,7 @@ class BloodRushCounterTest {
         var settings = new BloodRushSettings();
         settings.showBreakdown = false;
         var counter = new BloodRushCounter();
-        assertEquals(new BloodRushCounter.Display("Rooms left: ?", "scanned 28/36"),
+        assertEquals(new BloodRushCounter.Display("Rooms left: ?", "scanning 28/36"),
                 BloodRushCounter.display(settings, counter.counts(28)));
         assertEquals(new BloodRushCounter.Display("Rooms left: 1", null),
                 BloodRushCounter.display(settings, counter.counts(FULL_SCAN)));
@@ -72,7 +74,8 @@ class BloodRushCounterTest {
         assertEquals(new BloodRushCounter.Display("Rooms left: 1", "0 wither · 1 blood"),
                 BloodRushCounter.display(settings, counter.counts(FULL_SCAN)));
         counter.discover(1, BLOOD);
-        counter.opened(1, 1000);
+        assertTrue(counter.markOpened(1));
+        counter.receive(BLOOD, 1000);
         assertEquals(new BloodRushCounter.Display("Rooms left: 0", "0 wither · 0 blood"),
                 BloodRushCounter.display(settings, counter.counts(28)));
     }

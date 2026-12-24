@@ -49,6 +49,7 @@ public final class KittenAddonsClient implements ClientModInitializer {
             LOGGER.warn("Cannot read KittenAddons settings; using defaults. Original file preserved.", ex);
         }
         RngMeterTracker.load();
+        BloodRushTracker.initialize();
         ClientReceiveMessageEvents.GAME.register(RngMeterTracker::receive);
         ClientReceiveMessageEvents.GAME_CANCELED.register(RngMeterTracker::receiveCanceled);
         ClientReceiveMessageEvents.GAME.register(BloodRushTracker::receive);

@@ -385,26 +385,7 @@ public final class OverlayGameTest implements FabricClientGameTest {
         world.getServer().runCommand("fill -106 99 -106 -104 99 -104 minecraft:stone");
         world.getServer().runCommand("tp @a -104.5 100 -104.5");
         world.getConnection().waitForChunksRender();
-        var firstDoor = new net.minecraft.core.BlockPos(-105, 69, -121);
-        var secondDoor = new net.minecraft.core.BlockPos(-89, 69, -105);
-        var thirdDoor = new net.minecraft.core.BlockPos(-105, 69, -89);
-        var bloodDoor = new net.minecraft.core.BlockPos(-89, 69, -73);
-        var coal = net.minecraft.world.level.block.Blocks.COAL_BLOCK;
-        var redTerracotta = net.minecraft.world.level.block.Blocks.DYED_TERRACOTTA.red();
-        var witherBlocks = List.of(firstDoor, firstDoor.above(), secondDoor, thirdDoor);
-        world.getServer().runOnServer(server -> {
-            var level = server.overworld();
-            witherBlocks.forEach(pos -> level.setBlockAndUpdate(pos, coal.defaultBlockState()));
-            level.setBlockAndUpdate(bloodDoor, redTerracotta.defaultBlockState());
-        });
-        context.waitFor(mc -> witherBlocks.stream().allMatch(pos -> mc.level.getBlockState(pos).is(coal))
-                && mc.level.getBlockState(bloodDoor).is(redTerracotta), 100);
         context.runOnClient(mc -> {
-            var board = mc.level.getScoreboard();
-            var objective = board.addObjective("blood_test", net.minecraft.world.scores.criteria.ObjectiveCriteria.DUMMY,
-                    Component.literal("SKYBLOCK"), net.minecraft.world.scores.criteria.ObjectiveCriteria.RenderType.INTEGER, false, null);
-            board.getOrCreatePlayerScore(net.minecraft.world.scores.ScoreHolder.forNameOnly("Catacombs (F7)"), objective).set(1);
-            board.setDisplayObjective(net.minecraft.world.scores.DisplaySlot.SIDEBAR, objective);
             try {
                 var field = net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl.class.getDeclaredField("serverData");
                 field.setAccessible(true);
@@ -413,35 +394,57 @@ public final class OverlayGameTest implements FabricClientGameTest {
             } catch (ReflectiveOperationException ex) {
                 throw new AssertionError("Cannot set up Blood Rush test connection", ex);
             }
+            BloodRushTracker.clear();
+            KittenAddonsClient.config.rng.enabled = false;
+            RngMeterTracker.location("mini-blood", "SKYBLOCK", "dungeon", "");
+            check(new BloodRushCounter.Display("Rooms left: ?", "waiting for dungeon").equals(BloodRushTracker.display()),
+                    "Dungeon location without a floor should render a waiting HUD");
         });
+        sendDungeonMessage(world, "[MVP++] TestPlayer entered The Catacombs, Floor VII!");
+        context.waitFor(mc -> new BloodRushCounter.Display("Rooms left: ?", "no doors found")
+                .equals(BloodRushTracker.display()), 100);
+
+        var firstDoor = new net.minecraft.core.BlockPos(-104, 99, -121);
+        var secondDoor = new net.minecraft.core.BlockPos(-89, 99, -105);
+        var thirdDoor = new net.minecraft.core.BlockPos(-105, 99, -89);
+        var bloodDoor = new net.minecraft.core.BlockPos(-89, 99, -73);
+        var offHeight = new net.minecraft.core.BlockPos(-121, 69, -105);
+        var coal = net.minecraft.world.level.block.Blocks.COAL_BLOCK;
+        var redTerracotta = net.minecraft.world.level.block.Blocks.DYED_TERRACOTTA.red();
+        var witherBlocks = List.of(firstDoor, firstDoor.above(), secondDoor, thirdDoor, offHeight);
+        world.getServer().runOnServer(server -> {
+            var level = server.overworld();
+            witherBlocks.forEach(pos -> level.setBlockAndUpdate(pos, coal.defaultBlockState()));
+            level.setBlockAndUpdate(bloodDoor, redTerracotta.defaultBlockState());
+        });
+        context.waitFor(mc -> witherBlocks.stream().allMatch(pos -> mc.level.getBlockState(pos).is(coal))
+                && mc.level.getBlockState(bloodDoor).is(redTerracotta), 100);
         context.waitFor(mc -> bloodRushMain("Rooms left: 4"), 100);
         String canceled = "[MVP++] CanceledMessage opened a WITHER door!";
         ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> overlay || !message.getString().equals(canceled));
         sendDungeonMessage(world, canceled);
         context.waitFor(mc -> bloodRushMain("Rooms left: 3"), 100);
-        world.getServer().runCommand("fill -105 69 -121 -105 70 -121 minecraft:air");
+        world.getServer().runCommand("fill -104 99 -121 -104 100 -121 minecraft:air");
         context.waitFor(mc -> mc.level.getBlockState(firstDoor).isAir(), 100);
         context.waitTick();
         context.runOnClient(mc -> check(bloodRushMain("Rooms left: 3"), "Chat and matching air update counted twice"));
-        sendDungeonMessage(world, "RegularMessage opened a WITHER door!");
-        context.waitFor(mc -> bloodRushMain("Rooms left: 2"), 100);
-        world.getServer().runCommand("setblock -89 69 -105 minecraft:air");
+        world.getServer().runCommand("setblock -89 99 -105 minecraft:air");
         context.waitFor(mc -> mc.level.getBlockState(secondDoor).isAir(), 100);
         context.waitTick();
-        context.runOnClient(mc -> check(bloodRushMain("Rooms left: 2"), "Normal chat and its air update counted twice"));
-        world.getServer().runCommand("setblock -105 69 -89 minecraft:air");
+        context.runOnClient(mc -> check(bloodRushMain("Rooms left: 3"), "A block update changed the chat countdown"));
+        sendDungeonMessage(world, "RegularMessage opened a WITHER door!");
+        context.waitFor(mc -> bloodRushMain("Rooms left: 2"), 100);
+        sendDungeonMessage(world, "RegularMessage opened a WITHER door!");
         context.waitFor(mc -> bloodRushMain("Rooms left: 1"), 100);
         sendDungeonMessage(world, "The BLOOD DOOR has been opened!");
         context.waitFor(mc -> bloodRushMain("Rooms left: 0"), 100);
         context.waitFor(mc -> BloodRushTracker.display() == null, 150);
         context.runOnClient(mc -> {
-            var board = mc.level.getScoreboard();
-            var objective = board.getDisplayObjective(net.minecraft.world.scores.DisplaySlot.SIDEBAR);
-            board.removeObjective(objective);
-            BloodRushTracker.tick(mc);
+            RngMeterTracker.location("mini-hub", "SKYBLOCK", "hub", "");
             KittenAddonsClient.config.bloodRush.hideAfterBlood = false;
             check(BloodRushTracker.display() == null, "Blood Rush HUD still visible after leaving Catacombs");
             KittenAddonsClient.config.bloodRush.hideAfterBlood = true;
+            KittenAddonsClient.config.rng.enabled = true;
         });
     }
 

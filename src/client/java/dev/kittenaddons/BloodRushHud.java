@@ -12,6 +12,7 @@ final class BloodRushHud {
         var mc = Minecraft.getInstance();
         if (mc.gui.screen() instanceof HitCounterEditor) return;
         var display = BloodRushTracker.display();
+        BloodRushTracker.logRender(display);
         if (display != null) draw(graphics, mc.font, display);
     }
 

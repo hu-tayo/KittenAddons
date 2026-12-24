@@ -23,7 +23,6 @@ final class BloodRushCounter {
     private final Map<Long, DoorType> doors = new HashMap<>();
     private final Set<Long> openedDoors = new HashSet<>();
     private int witherFound;
-    private int witherOpenedInWorld;
     private int witherOpenedInChat;
     private long bloodOpenedAt = Long.MIN_VALUE;
 
@@ -33,11 +32,8 @@ final class BloodRushCounter {
         return true;
     }
 
-    void opened(long position, long now) {
-        DoorType type = doors.get(position);
-        if (type == null || !openedDoors.add(position)) return;
-        if (type == DoorType.WITHER) witherOpenedInWorld++;
-        if (type == DoorType.BLOOD) bloodOpened(now);
+    boolean markOpened(long position) {
+        return doors.containsKey(position) && openedDoors.add(position);
     }
 
     boolean receive(DoorType type, long now) {
@@ -53,9 +49,7 @@ final class BloodRushCounter {
 
     Counts counts(int scanned) {
         if (bloodOpenedAt != Long.MIN_VALUE) return new Counts(0, 0, scanned);
-        // Chat has no door position. The two observations can describe the same openings.
-        int opened = Math.max(witherOpenedInChat, witherOpenedInWorld);
-        return new Counts(Math.max(0, witherFound - opened), 1, scanned);
+        return new Counts(Math.max(0, witherFound - witherOpenedInChat), 1, scanned);
     }
 
     boolean hidden(long now) { return bloodOpenedAt != Long.MIN_VALUE && now - bloodOpenedAt >= HIDE_DELAY_MS; }
@@ -68,11 +62,13 @@ final class BloodRushCounter {
 
     static Display display(BloodRushSettings settings, Counts counts) {
         if (counts.incomplete()) {
-            return new Display("Rooms left: ?", "scanned " + counts.scanned() + "/" + CELLS);
+            return unknown("scanning " + counts.scanned() + "/" + CELLS);
         }
         return new Display(format(settings.mainFormat, counts),
                 settings.showBreakdown ? format(settings.breakdownFormat, counts) : null);
     }
+
+    static Display unknown(String status) { return new Display("Rooms left: ?", status); }
 
     private static String format(String template, Counts counts) {
         String text = template.replace("%LEFT%", Integer.toString(counts.left()))

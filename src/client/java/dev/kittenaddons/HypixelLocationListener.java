@@ -26,7 +26,7 @@ final class HypixelLocationListener {
             Object callback = Proxy.newProxyInstance(handler.getClassLoader(), new Class<?>[]{handler}, (proxy, method, args) -> {
                 switch (method.getName()) {
                     case "handle" -> {
-                        if (!RngMeterTracker.settings().enabled) return null;
+                        if (!RngMeterTracker.settings().enabled && !BloodRushTracker.enabled()) return null;
                         try {
                             Object location = args[0];
                             String server = (String) getServer.invoke(location);

@@ -120,7 +120,14 @@ public final class RngMeterTracker {
     }
 
     static void tick(Minecraft mc) {
-        if (!settings().enabled || !onHypixel(mc)) {
+        if (!onHypixel(mc)) {
+            BloodRushTracker.clear();
+            clearRun();
+            clearMenu();
+            return;
+        }
+        if (!settings().enabled) {
+            if (BloodRushTracker.enabled()) updateDungeon(mc);
             clearRun();
             clearMenu();
             return;
@@ -231,9 +238,12 @@ public final class RngMeterTracker {
     }
 
     private static void updateDungeon(Minecraft mc) {
-        String previousFloor = run.floor();
-        run.world(mc.level, now());
-        if (previousFloor != null && run.floor() == null) debug("Floor cleared: {} (source: world)", previousFloor);
+        BloodRushTracker.world(mc.level);
+        if (settings().enabled) {
+            String previousFloor = run.floor();
+            run.world(mc.level, now());
+            if (previousFloor != null && run.floor() == null) debug("Floor cleared: {} (source: world)", previousFloor);
+        }
         if (mc.level == null) return;
         var board = mc.level.getScoreboard();
         var objective = board.getDisplayObjective(DisplaySlot.SIDEBAR);
@@ -264,20 +274,28 @@ public final class RngMeterTracker {
                 }
             }
         }
-        if (sidebarFloor != null) setFloor(sidebarFloor, "sidebar", observedElapsed);
+        if (sidebarFloor != null) observeDungeon(mc, sidebarFloor, "sidebar", observedElapsed);
+    }
+
+    private static void observeDungeon(Minecraft mc, String floor, String source, int elapsed) {
+        BloodRushTracker.observe(mc.level, floor, elapsed);
+        if (settings().enabled && floor != null) setFloor(floor, source, elapsed);
     }
 
     static void location(String server, String type, String mode, String map) {
         var mc = Minecraft.getInstance();
-        if (!settings().enabled || !onHypixel(mc)) return;
-        run.world(mc.level, now());
-        debug("API location: server={} type={} mode={} map={}", server, type, mode, map);
+        if ((!settings().enabled && !BloodRushTracker.enabled()) || !onHypixel(mc)) return;
+        if (settings().enabled) {
+            run.world(mc.level, now());
+            debug("API location: server={} type={} mode={} map={}", server, type, mode, map);
+        }
         String floor = parser().apiFloor(mode, map);
         boolean dungeon = parser().match("apiDungeonHub", mode) == null
                 && (floor != null || parser().match("apiDungeon", mode) != null);
         if (dungeon) {
-            if (floor != null) setFloor(floor, "api", -1);
+            observeDungeon(mc, floor, "api", -1);
         } else if (!mode.isBlank() || (!type.isBlank() && !type.equalsIgnoreCase("SKYBLOCK"))) {
+            BloodRushTracker.clear();
             if (run.floor() != null) debug("Floor cleared: {} (source: api)", run.floor());
             run.leave(now());
         }
@@ -361,12 +379,15 @@ public final class RngMeterTracker {
         String text = RngMeterParser.strip(raw);
         // Profile identity is connection context. Keep it current even when the tracker is off.
         SkyBlockProfile.receive(text, parser());
-        if (!settings().enabled) return;
-        if (now() < claimDebugUntil) LOGGER.info("[RngDebug] Post-claim chat ({}): raw=[{}] stripped=[{}]", source, raw, text);
-        syncProfile();
+        if (!settings().enabled && !BloodRushTracker.enabled()) return;
+        if (settings().enabled) {
+            if (now() < claimDebugUntil) LOGGER.info("[RngDebug] Post-claim chat ({}): raw=[{}] stripped=[{}]", source, raw, text);
+            syncProfile();
+        }
         updateDungeon(mc);
         String entered = parser().enteredFloor(text);
-        if (entered != null) setFloor(entered, "chat", -1);
+        if (entered != null) observeDungeon(mc, entered, "chat", -1);
+        if (!settings().enabled) return;
         String summary = RngMeterParser.validFloor(parser().first("summaryFloor", text));
         if (summary != null) {
             run.summary(summary, now());
