@@ -63,8 +63,8 @@ final class BloodRushTracker {
         if (now - run.lastScan >= SCAN_INTERVAL_MS) {
             var item = mc.player.getInventory().getItem(8);
             var map = item.is(Items.FILLED_MAP) ? MapItem.getSavedData(item, run.level) : null;
-            run.scanMap(map == null ? null : map.colors);
             if (!run.worldScanStable) run.scanWorld();
+            if (run.cells.cardinality() == BloodRushCounter.CELLS && run.witherFound == 0) run.scanMap(map == null ? null : map.colors);
             run.lastScan = now;
         }
         run.checkOpenDoors();
@@ -125,6 +125,9 @@ final class BloodRushTracker {
         Integer doorY;
         int witherFound;
         int bloodFound;
+        final Map<BlockPos, BloodRushWorldScan.Door> bloodCandidates = new HashMap<>();
+        BloodRushWorldScan.Door selectedBlood;
+        boolean allowFallback;
 
         Run(ClientLevel level, long now) {
             this.level = level;
@@ -155,6 +158,8 @@ final class BloodRushTracker {
                     if (east && south && loaded(new BlockPos(x, 0, z))) cells.set(row * grid + column);
                 }
             }
+            if (cells.cardinality() == BloodRushCounter.CELLS && witherFound == 0 && bloodCandidates.isEmpty()) allowFallback = true;
+            selectBlood();
             boolean heightsChanged = !previousHeights.equals(heights);
             if (!attemptedScan || heightsChanged) LOGGER.info("[BloodRushDebug] Observed door heights (Y=gap count): {}", heights);
             if (heightsChanged) selectDoorHeight();
@@ -184,18 +189,56 @@ final class BloodRushTracker {
                             BloodRushWorldScan.blockId(candidate.block()), candidate.pos().toShortString(), gap.getX(), gap.getZ());
                 }
             }
-            var door = scan.doors().stream().filter(candidate -> candidate.type() != null)
-                    .min(Comparator.comparingInt(candidate -> doorY == null ? 0 : Math.abs(candidate.pos().getY() - doorY)))
+            var door = scan.doors().stream().filter(candidate -> candidate.type() != null && (candidate.pos().getY() == 69 || allowFallback))
+                    .min(Comparator.comparingInt(candidate -> Math.abs(candidate.pos().getY() - 69)))
                     .orElse(null);
             if (door != null) {
                 worldDoorGaps.add(gap);
-                register(door);
+                if (door.type() == BloodRushCounter.DoorType.BLOOD) bloodCandidates.put(gap, door);
+                else register(door);
             } else if (firstSample) {
                 LOGGER.info("[BloodRushDebug] Door probe miss at x={}, z={}: y=69 {}, y=99 {}", gap.getX(), gap.getZ(),
                         BloodRushWorldScan.blockId(chunk.getBlockState(gap.atY(69)).getBlock()),
                         BloodRushWorldScan.blockId(chunk.getBlockState(gap.atY(99)).getBlock()));
             }
             return true;
+        }
+
+        private void selectBlood() {
+            if (bloodCandidates.isEmpty()) return;
+            var best = bloodCandidates.values().stream().max(Comparator.comparingInt(this::redRoomScore)).orElseThrow();
+            if (selectedBlood != null && !selectedBlood.pos().equals(best.pos())) {
+                counter.removeBlood(selectedBlood.pos().asLong());
+                closedColumns.remove(selectedBlood.pos());
+                bloodFound = 0;
+            }
+            if (selectedBlood == null || !selectedBlood.pos().equals(best.pos())) {
+                selectedBlood = best;
+                register(best);
+            }
+            for (var door : bloodCandidates.values()) {
+                if (!door.pos().equals(best.pos())) LOGGER.info("[BloodRushDebug] rejected {} at {}: adjacent room has fewer red terracotta blocks", BloodRushWorldScan.blockId(door.block()), door.pos().toShortString());
+            }
+        }
+
+        private int redRoomScore(BloodRushWorldScan.Door door) {
+            int x = door.pos().getX(), z = door.pos().getZ();
+            boolean east = Math.floorMod(x - GRID_ORIGIN, CELL_SIZE) != 0;
+            int best = 0;
+            for (int direction : new int[]{-1, 1}) {
+                int cx = x + (east ? direction * 16 : 0);
+                int cz = z + (east ? 0 : direction * 16);
+                int count = 0;
+                for (int dx = -15; dx <= 15; dx++) for (int dz = -15; dz <= 15; dz++) {
+                    var pos = new BlockPos(cx + dx, 0, cz + dz);
+                    if (!loaded(pos)) continue;
+                    var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+                    for (int y = BloodRushWorldScan.MIN_Y; y <= BloodRushWorldScan.MAX_Y; y++)
+                        if (chunk.getBlockState(pos.atY(y)).is(net.minecraft.world.level.block.Blocks.DYED_TERRACOTTA.red())) count++;
+                }
+                best = Math.max(best, count);
+            }
+            return best;
         }
 
         private void selectDoorHeight() {
@@ -256,6 +299,7 @@ final class BloodRushTracker {
             mapColors.clear();
             mapColors.putAll(scan.doors());
             counter.observeMap(mapWitherDoors.size(), blood);
+            if (!mapWitherDoors.isEmpty()) logMapStatus("map fallback used after scanning 36 cells with zero coal doors");
             if (changed) {
                 LOGGER.info("[BloodRushDebug] map scan: {} black wither pixels ({} seen this run), red blood door={}, wither source={}",
                         witherLocked, mapWitherDoors.size(), blood, witherFound > 0 ? "world" : "map fallback");

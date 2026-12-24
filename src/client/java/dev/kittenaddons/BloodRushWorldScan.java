@@ -11,13 +11,13 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.material.MapColor;
+
 
 final class BloodRushWorldScan {
     static final int MIN_Y = 60;
     static final int MAX_Y = 110;
     private static final int HALF_STRIP = 3;
-    private static final int[] DEPTH_OFFSETS = {0, -1, 1, -2, 2};
+    private static final int[] DEPTH_OFFSETS = {0};
     private static final int[] CENTER_OFFSETS = {0, -1, 1};
 
     record Door(BlockPos pos, Block block, BloodRushCounter.DoorType type, List<BlockPos> face) {}
@@ -51,22 +51,34 @@ final class BloodRushWorldScan {
                                      BlockState[][] states, List<Door> doors) {
         for (int center : CENTER_OFFSETS) {
             int lane = center + HALF_STRIP;
-            for (int row = 0; row + 2 < states.length; row++) {
+            for (int row = 0; row + 3 < states.length; row++) {
                 BlockState state = states[row][lane];
-                if (!state.blocksMotion()) continue;
                 Block block = state.getBlock();
-                if (row > 0 && matchingRow(states[row - 1], lane, block)) continue;
-                int height = 0;
-                while (row + height < states.length && matchingRow(states[row + height], lane, block)) height++;
-                if (height < 3 || height > 5 || !hasJambs(states, row, lane, height, block)) continue;
+                if (block != Blocks.COAL_BLOCK && block != Blocks.DYED_TERRACOTTA.red()) {
+                    if (row + 3 < states.length && (block == Blocks.DYED_TERRACOTTA.black() || block == Blocks.WOOL.black())
+                            && (row == 0 || !matchingRow(states[row - 1], lane, block))
+                            && matchingRow(states[row], lane, block) && matchingRow(states[row + 1], lane, block)
+                            && matchingRow(states[row + 2], lane, block) && matchingRow(states[row + 3], lane, block)) {
+                        org.slf4j.LoggerFactory.getLogger("kittenaddons").info("[BloodRushDebug] rejected {} at {}: unsupported block", blockId(block), pos(gap, east, depth, center, row + MIN_Y).toShortString());
+                    }
+                    continue;
+                }
                 int y = row + MIN_Y;
+                if (row > 0 && matchingRow(states[row - 1], lane, block)) continue;
                 BlockPos anchor = pos(gap, east, depth, center, y);
-                if (!state.isCollisionShapeFullBlock(chunk, anchor)) continue;
+                boolean complete = true;
+                for (int dy = 0; dy < 4; dy++) complete &= matchingRow(states[row + dy], lane, block);
+                if (!complete) {
+                    org.slf4j.LoggerFactory.getLogger("kittenaddons").info("[BloodRushDebug] rejected {} at {}: incomplete 3x4 face", blockId(block), anchor.toShortString());
+                    continue;
+                }
+                if (!hasJambs(states, row, lane, 4, block)) continue;
                 var face = new ArrayList<BlockPos>();
-                for (int dy = 0; dy < height; dy++) {
+                for (int dy = 0; dy < 4; dy++) {
                     for (int dx = -1; dx <= 1; dx++) face.add(pos(gap, east, depth, center + dx, y + dy));
                 }
-                doors.add(new Door(anchor, block, classify(block, state.getMapColor(chunk, anchor)), face));
+                var type = block == Blocks.COAL_BLOCK ? BloodRushCounter.DoorType.WITHER : BloodRushCounter.DoorType.BLOOD;
+                doors.add(new Door(anchor, block, type, face));
             }
         }
     }
@@ -85,21 +97,6 @@ final class BloodRushWorldScan {
             if (rhs.blocksMotion() && !rhs.is(block)) right++;
         }
         return left >= (height + 1) / 2 && right >= (height + 1) / 2;
-    }
-
-    private static BloodRushCounter.DoorType classify(Block block, MapColor color) {
-        if (block == Blocks.COAL_BLOCK || color == MapColor.COLOR_BLACK || color == MapColor.TERRACOTTA_BLACK) {
-            return BloodRushCounter.DoorType.WITHER;
-        }
-        if (block == Blocks.DYED_TERRACOTTA.red() || color == MapColor.COLOR_RED || color == MapColor.TERRACOTTA_RED) {
-            return BloodRushCounter.DoorType.BLOOD;
-        }
-        int red = color.col >> 16 & 255;
-        int green = color.col >> 8 & 255;
-        int blue = color.col & 255;
-        if (color != MapColor.NONE && Math.max(red, Math.max(green, blue)) <= 50) return BloodRushCounter.DoorType.WITHER;
-        if (red >= 100 && red * 2 > green * 3 && red * 2 > blue * 3) return BloodRushCounter.DoorType.BLOOD;
-        return null;
     }
 
     static String blockId(Block block) { return BuiltInRegistries.BLOCK.getKey(block).toString(); }

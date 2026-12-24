@@ -37,6 +37,10 @@ final class BloodRushCounter {
         return true;
     }
 
+    void removeBlood(long position) {
+        if (doors.remove(position) == DoorType.BLOOD) bloodFound = false;
+    }
+
     boolean markOpened(long position) {
         return doors.containsKey(position) && openedDoors.add(position);
     }

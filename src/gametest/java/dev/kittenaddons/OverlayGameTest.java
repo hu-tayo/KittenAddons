@@ -420,14 +420,14 @@ public final class OverlayGameTest implements FabricClientGameTest {
         context.waitFor(mc -> new BloodRushCounter.Display("Rooms left: 1", "1 wither · 0 blood")
                 .equals(BloodRushTracker.display()), 100);
 
-        var firstDoor = new net.minecraft.core.BlockPos(-104, 99, -121);
-        var secondDoor = new net.minecraft.core.BlockPos(-89, 99, -105);
-        var thirdDoor = new net.minecraft.core.BlockPos(-105, 99, -89);
-        var bloodDoor = new net.minecraft.core.BlockPos(-89, 100, -73);
+        var firstDoor = new net.minecraft.core.BlockPos(-105, 69, -121);
+        var secondDoor = new net.minecraft.core.BlockPos(-89, 69, -105);
+        var thirdDoor = new net.minecraft.core.BlockPos(-105, 69, -89);
+        var bloodDoor = new net.minecraft.core.BlockPos(-89, 69, -73);
         var unknownDoor = new net.minecraft.core.BlockPos(-121, 99, -105);
         var offHeight = new net.minecraft.core.BlockPos(-121, 69, -105);
         var coal = net.minecraft.world.level.block.Blocks.COAL_BLOCK;
-        var blackConcrete = net.minecraft.world.level.block.Blocks.CONCRETE.black();
+        var blackConcrete = coal;
         var redTerracotta = net.minecraft.world.level.block.Blocks.DYED_TERRACOTTA.red();
         world.getServer().runOnServer(server -> {
             var level = server.overworld();
@@ -445,11 +445,11 @@ public final class OverlayGameTest implements FabricClientGameTest {
         ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> overlay || !message.getString().equals(canceled));
         sendDungeonMessage(world, canceled);
         context.waitFor(mc -> bloodRushMain("Rooms left: 3"), 100);
-        world.getServer().runCommand("fill -104 99 -122 -104 102 -120 minecraft:air");
+        world.getServer().runCommand("fill -105 69 -122 -105 72 -120 minecraft:air");
         context.waitFor(mc -> mc.level.getBlockState(firstDoor).isAir(), 100);
         context.waitTick();
         context.runOnClient(mc -> check(bloodRushMain("Rooms left: 3"), "Chat and matching air update counted twice"));
-        world.getServer().runCommand("fill -90 99 -105 -88 102 -105 minecraft:air");
+        world.getServer().runCommand("fill -90 69 -105 -88 72 -105 minecraft:air");
         context.waitFor(mc -> mc.level.getBlockState(secondDoor).isAir(), 100);
         context.waitTick();
         context.runOnClient(mc -> check(bloodRushMain("Rooms left: 3"), "A block update changed the chat countdown"));
