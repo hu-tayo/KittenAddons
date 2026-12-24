@@ -72,6 +72,7 @@ public final class OverlayConfig {
     BloodRushSettings bloodRush = new BloodRushSettings();
     RagnarockSettings ragnarock = new RagnarockSettings();
     CatEarsSettings catEars = new CatEarsSettings();
+    DungeonDropStreaks dungeonDropStreaks = new DungeonDropStreaks();
 
     public int ringColorForCount(int count) {
         return readyRingColor && hitCounter && count >= 0 && count >= readyThreshold ? readyColor : ringColor;
@@ -101,6 +102,8 @@ public final class OverlayConfig {
         ragnarock.sanitize();
         if (catEars == null) catEars = defaults.catEars;
         catEars.sanitize();
+        if (dungeonDropStreaks == null) dungeonDropStreaks = defaults.dungeonDropStreaks;
+        dungeonDropStreaks.sanitize();
         accentColor = Math.clamp(accentColor, 0, 0xFFFFFF);
         if (allowedMobTypes == null) allowedMobTypes = defaults.allowedMobTypes;
         allowedMobTypes.removeIf(type -> type == null);

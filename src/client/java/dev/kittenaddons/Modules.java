@@ -128,6 +128,14 @@ final class Modules {
         add(toggle("Debug logging", "Log incoming chat and action bars for six seconds after each Ragnarock right-click.",
                 () -> rag.debug, v -> rag.debug = v));
         catEarsOptions(c.catEars);
+        var streaks = c.dungeonDropStreaks;
+        module("Dungeon Drop Streaks", "Count tracked runs between selected RNG drops by floor", "Dungeons",
+                () -> streaks.enabled, v -> streaks.enabled = v);
+        section("Tracking");
+        add(toggle("Show after each run", "Report the streak in local chat. Requires the RNG Meter module.",
+                () -> streaks.afterRun, v -> streaks.afterRun = v));
+        add(action("Show tracked streaks", "Print streaks for selected rewards on this profile in local chat.",
+                screen -> { DungeonDropStreakModule.show(); if (streaks.enabled) screen.onClose(); }));
     }
 
     private void catEarsOptions(CatEarsSettings ears) {
