@@ -2,6 +2,6 @@
   "required": true,
   "package": "dev.kittenaddons.mixin",
   "compatibilityLevel": "JAVA_25",
-  "client": ["CameraFovMixin", "ActionBarPacketMixin", "ChatComponentMixin", "RewardChestMixin"],
+  "client": ["CameraFovMixin", "ActionBarPacketMixin", "ChatComponentMixin", "RewardChestMixin", "ClickOutsideMixin", "RecipeBookAccessor", "RecipeBookSearchAccessor", "RecipeBookClickMixin"],
   "injectors": { "defaultRequire": 1 }
 }

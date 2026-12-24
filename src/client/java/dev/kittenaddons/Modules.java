@@ -42,6 +42,21 @@ final class Modules {
 
     private void registerModules() {
         var c = KittenAddonsClient.config;
+        module("Visual QoL", "Container interface improvements", "General", () -> c.visualQolModuleEnabled, v -> c.visualQolModuleEnabled = v);
+        section("Click outside to close");
+        add(toggle("Click Outside to Close", "Close containers by clicking outside their background.", () -> c.clickOutsideToClose, v -> c.clickOutsideToClose = v));
+        add(action("Mouse button", "Choose which mouse buttons close the container.",
+                () -> "Mouse button: " + c.clickOutsideButton, screen -> {
+                    var values = OverlayConfig.ClickOutsideButton.values();
+                    c.clickOutsideButton = values[(c.clickOutsideButton.ordinal() + 1) % values.length];
+                }));
+        add(toggle("Only in Hypixel menus and chests", "Limit closing to chests and Hypixel container menus.",
+                () -> c.clickOutsideHypixelAndChestsOnly, v -> c.clickOutsideHypixelAndChestsOnly = v));
+        add(text("Exclude list", "Comma-separated title fragments; matching titles stay open.",
+                () -> String.join(", ", c.clickOutsideExclusions),
+                v -> c.clickOutsideExclusions = new ArrayList<>(java.util.Arrays.asList(v.split(",", -1))), 1024));
+        add(toggle("Click outside debug logging", "Log container titles and exclusion status to latest.log.",
+                () -> c.clickOutsideDebug, v -> c.clickOutsideDebug = v));
         module("FOV Changer", "Customize the world field of view", "General", () -> c.fovModuleEnabled, v -> c.fovModuleEnabled = v);
         section("Field of view");
         add(slider("Custom FOV", "Set the world field of view from 30 to 170 degrees.", 30, 170, 0, "", () -> c.customFov, v -> c.customFov = OverlayConfig.clampFov((int) v)));

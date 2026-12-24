@@ -15,6 +15,13 @@ public final class OverlayConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     public boolean hyperionModuleEnabled = true;
     public boolean fovModuleEnabled = false;
+    public boolean visualQolModuleEnabled = true;
+    public boolean clickOutsideToClose = false;
+    public boolean clickOutsideDebug = false;
+    public enum ClickOutsideButton { LEFT, RIGHT, BOTH }
+    public ClickOutsideButton clickOutsideButton = ClickOutsideButton.LEFT;
+    public boolean clickOutsideHypixelAndChestsOnly = false;
+    public List<String> clickOutsideExclusions = new ArrayList<>(List.of("Leap"));
     public int customFov = 130;
     public boolean ignoreDynamicFov = false;
     public int dynamicFovStrength = 100;
@@ -78,6 +85,9 @@ public final class OverlayConfig {
 
     public void sanitize() {
         var defaults = new OverlayConfig();
+        if (clickOutsideButton == null) clickOutsideButton = ClickOutsideButton.LEFT;
+        if (clickOutsideExclusions == null) clickOutsideExclusions = defaults.clickOutsideExclusions;
+        clickOutsideExclusions.removeIf(value -> value == null);
         customFov = clampFov(customFov);
         dynamicFovStrength = Math.clamp(dynamicFovStrength, 0, 100);
         if (rng == null) rng = defaults.rng;
