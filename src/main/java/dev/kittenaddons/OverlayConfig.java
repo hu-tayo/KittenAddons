@@ -69,6 +69,7 @@ public final class OverlayConfig {
     public double counterX = 0.54;
     public double counterY = 0.5;
     public double counterScale = 1.0;
+    DungeonLoadout dungeonLoadout = new DungeonLoadout();
     public RngSettings rng = new RngSettings();
     BloodRushSettings bloodRush = new BloodRushSettings();
     RagnarockSettings ragnarock = new RagnarockSettings();
@@ -96,6 +97,8 @@ public final class OverlayConfig {
         if (clickOutsideExclusions == null) clickOutsideExclusions = defaults.clickOutsideExclusions;
         clickOutsideExclusions.removeIf(value -> value == null);
         customFov = clampFov(customFov);
+        if (dungeonLoadout == null) dungeonLoadout = defaults.dungeonLoadout;
+        dungeonLoadout.sanitize();
         dynamicFovStrength = Math.clamp(dynamicFovStrength, 0, 100);
         if (rng == null) rng = defaults.rng;
         rng.sanitize();

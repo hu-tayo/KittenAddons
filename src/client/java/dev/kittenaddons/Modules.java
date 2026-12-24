@@ -73,6 +73,13 @@ final class Modules {
         section("Casts"); castsOptions();
         section("Colours"); colourOptions();
         section("HUD"); hudOptions();
+        module("Dungeon Loadout Check", "Compare equipped items with your saved dungeon loadout", "Dungeons",
+                () -> c.dungeonLoadout.enabled, v -> c.dungeonLoadout.enabled = v);
+        section("Reference");
+        add(action("Save current loadout", "Replace the reference for this profile with your occupied hotbar and armor slots.",
+                screen -> { if (DungeonLoadoutModule.save() > 0) screen.onClose(); }));
+        add(action("Check current loadout", "Compare the current items in your saved slots and report differences in local chat.",
+                screen -> { if (c.dungeonLoadout.enabled) { DungeonLoadoutModule.check(); screen.onClose(); } }));
         module("RNG Tracker", "Dungeon RNG meter progress and alerts", "Dungeons", () -> c.rng.enabled, v -> {
             c.rng.enabled = v;
             if (!v) RngMeterTracker.disable();
