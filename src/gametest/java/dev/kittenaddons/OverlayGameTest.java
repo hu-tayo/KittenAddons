@@ -404,31 +404,52 @@ public final class OverlayGameTest implements FabricClientGameTest {
         context.waitFor(mc -> new BloodRushCounter.Display("Rooms left: ?", "no doors found")
                 .equals(BloodRushTracker.display()), 100);
 
+        context.runOnClient(mc -> {
+            var id = new net.minecraft.world.level.saveddata.maps.MapId(9001);
+            var map = net.minecraft.world.level.saveddata.maps.MapItemSavedData.createForClient((byte) 0, true, mc.level.dimension());
+            for (int z = 5; z < 23; z++) {
+                for (int x = 5; x < 23; x++) map.setColor(x, z, (byte) 30);
+            }
+            map.setColor(24, 14, (byte) 119);
+            map.setColor(36, 14, (byte) 18);
+            mc.level.overrideMapData(id, map);
+            var item = new ItemStack(Items.FILLED_MAP);
+            item.set(DataComponents.MAP_ID, id);
+            mc.player.getInventory().setItem(8, item);
+        });
+        context.waitFor(mc -> new BloodRushCounter.Display("Rooms left: 1", "1 wither · 0 blood")
+                .equals(BloodRushTracker.display()), 100);
+
         var firstDoor = new net.minecraft.core.BlockPos(-104, 99, -121);
         var secondDoor = new net.minecraft.core.BlockPos(-89, 99, -105);
         var thirdDoor = new net.minecraft.core.BlockPos(-105, 99, -89);
-        var bloodDoor = new net.minecraft.core.BlockPos(-89, 99, -73);
+        var bloodDoor = new net.minecraft.core.BlockPos(-89, 100, -73);
+        var unknownDoor = new net.minecraft.core.BlockPos(-121, 99, -105);
         var offHeight = new net.minecraft.core.BlockPos(-121, 69, -105);
         var coal = net.minecraft.world.level.block.Blocks.COAL_BLOCK;
+        var blackConcrete = net.minecraft.world.level.block.Blocks.CONCRETE.black();
         var redTerracotta = net.minecraft.world.level.block.Blocks.DYED_TERRACOTTA.red();
-        var witherBlocks = List.of(firstDoor, firstDoor.above(), secondDoor, thirdDoor, offHeight);
         world.getServer().runOnServer(server -> {
             var level = server.overworld();
-            witherBlocks.forEach(pos -> level.setBlockAndUpdate(pos, coal.defaultBlockState()));
-            level.setBlockAndUpdate(bloodDoor, redTerracotta.defaultBlockState());
+            setBloodRushDoor(level, firstDoor, true, coal);
+            setBloodRushDoor(level, secondDoor, false, blackConcrete);
+            setBloodRushDoor(level, thirdDoor, true, blackConcrete);
+            setBloodRushDoor(level, bloodDoor, false, redTerracotta);
+            setBloodRushDoor(level, unknownDoor, false, net.minecraft.world.level.block.Blocks.GOLD_BLOCK);
+            level.setBlockAndUpdate(offHeight, coal.defaultBlockState());
         });
-        context.waitFor(mc -> witherBlocks.stream().allMatch(pos -> mc.level.getBlockState(pos).is(coal))
+        context.waitFor(mc -> mc.level.getBlockState(firstDoor).is(coal) && mc.level.getBlockState(secondDoor).is(blackConcrete)
                 && mc.level.getBlockState(bloodDoor).is(redTerracotta), 100);
         context.waitFor(mc -> bloodRushMain("Rooms left: 4"), 100);
         String canceled = "[MVP++] CanceledMessage opened a WITHER door!";
         ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> overlay || !message.getString().equals(canceled));
         sendDungeonMessage(world, canceled);
         context.waitFor(mc -> bloodRushMain("Rooms left: 3"), 100);
-        world.getServer().runCommand("fill -104 99 -121 -104 100 -121 minecraft:air");
+        world.getServer().runCommand("fill -104 99 -122 -104 102 -120 minecraft:air");
         context.waitFor(mc -> mc.level.getBlockState(firstDoor).isAir(), 100);
         context.waitTick();
         context.runOnClient(mc -> check(bloodRushMain("Rooms left: 3"), "Chat and matching air update counted twice"));
-        world.getServer().runCommand("setblock -89 99 -105 minecraft:air");
+        world.getServer().runCommand("fill -90 99 -105 -88 102 -105 minecraft:air");
         context.waitFor(mc -> mc.level.getBlockState(secondDoor).isAir(), 100);
         context.waitTick();
         context.runOnClient(mc -> check(bloodRushMain("Rooms left: 3"), "A block update changed the chat countdown"));
@@ -436,6 +457,9 @@ public final class OverlayGameTest implements FabricClientGameTest {
         context.waitFor(mc -> bloodRushMain("Rooms left: 2"), 100);
         sendDungeonMessage(world, "RegularMessage opened a WITHER door!");
         context.waitFor(mc -> bloodRushMain("Rooms left: 1"), 100);
+        sendDungeonMessage(world, "UnexpectedDoor opened a WITHER door!");
+        context.waitFor(mc -> new BloodRushCounter.Display("Rooms left: ?", "scan incomplete")
+                .equals(BloodRushTracker.display()), 100);
         sendDungeonMessage(world, "The BLOOD DOOR has been opened!");
         context.waitFor(mc -> bloodRushMain("Rooms left: 0"), 100);
         context.waitFor(mc -> BloodRushTracker.display() == null, 150);
@@ -446,6 +470,16 @@ public final class OverlayGameTest implements FabricClientGameTest {
             KittenAddonsClient.config.bloodRush.hideAfterBlood = true;
             KittenAddonsClient.config.rng.enabled = true;
         });
+    }
+
+    private static void setBloodRushDoor(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos pos,
+                                         boolean east, net.minecraft.world.level.block.Block block) {
+        for (int y = 0; y < 4; y++) {
+            for (int lane = -2; lane <= 2; lane++) {
+                var material = Math.abs(lane) == 2 ? net.minecraft.world.level.block.Blocks.STONE_BRICKS : block;
+                level.setBlockAndUpdate(pos.offset(east ? 0 : lane, y, east ? lane : 0), material.defaultBlockState());
+            }
+        }
     }
 
     private static boolean bloodRushMain(String text) {

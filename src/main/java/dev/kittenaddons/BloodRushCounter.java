@@ -16,19 +16,24 @@ final class BloodRushCounter {
     enum DoorType { WITHER, BLOOD }
     record Counts(int wither, int blood, int scanned) {
         int left() { return wither + blood; }
-        boolean incomplete() { return blood != 0 && scanned < CELLS; }
     }
     record Display(String main, String detail) {}
 
     private final Map<Long, DoorType> doors = new HashMap<>();
     private final Set<Long> openedDoors = new HashSet<>();
     private int witherFound;
+    private boolean bloodFound;
+    private boolean scanIncomplete;
     private int witherOpenedInChat;
+    private int mapWitherFound;
+    private int chatAtFirstMapWither;
+    private boolean mapBloodFound;
     private long bloodOpenedAt = Long.MIN_VALUE;
 
     boolean discover(long position, DoorType type) {
         if (doors.putIfAbsent(position, type) != null) return false;
         if (type == DoorType.WITHER) witherFound++;
+        else bloodFound = true;
         return true;
     }
 
@@ -37,9 +42,12 @@ final class BloodRushCounter {
     }
 
     boolean receive(DoorType type, long now) {
-        if (type == null || bloodOpenedAt != Long.MIN_VALUE) return false;
+        if (type == null || bloodOpened()) return false;
         if (type == DoorType.BLOOD) bloodOpened(now);
-        else witherOpenedInChat++;
+        else {
+            if (remainingWither() == 0) scanIncomplete = true;
+            witherOpenedInChat++;
+        }
         return true;
     }
 
@@ -48,11 +56,27 @@ final class BloodRushCounter {
     }
 
     Counts counts(int scanned) {
-        if (bloodOpenedAt != Long.MIN_VALUE) return new Counts(0, 0, scanned);
-        return new Counts(Math.max(0, witherFound - witherOpenedInChat), 1, scanned);
+        if (bloodOpened()) return new Counts(0, 0, scanned);
+        return new Counts(remainingWither(), bloodFound || mapBloodFound ? 1 : 0, scanned);
     }
 
-    boolean hidden(long now) { return bloodOpenedAt != Long.MIN_VALUE && now - bloodOpenedAt >= HIDE_DELAY_MS; }
+    void observeMap(int witherSeen, boolean blood) {
+        if (mapWitherFound == 0 && witherSeen > 0) chatAtFirstMapWither = witherOpenedInChat;
+        mapWitherFound = witherSeen;
+        mapBloodFound |= blood;
+    }
+
+    private int remainingWither() {
+        if (witherFound > 0) return Math.max(0, witherFound - witherOpenedInChat);
+        // Keep black door discoveries for the run so a later colour change cannot decrement twice.
+        return Math.max(0, mapWitherFound - (witherOpenedInChat - chatAtFirstMapWither));
+    }
+
+    boolean mapHasDoors() { return mapWitherFound > 0 || mapBloodFound; }
+    boolean foundDoors() { return witherFound > 0 || bloodFound || mapHasDoors(); }
+    boolean scanIncomplete() { return scanIncomplete; }
+    boolean bloodOpened() { return bloodOpenedAt != Long.MIN_VALUE; }
+    boolean hidden(long now) { return bloodOpened() && now - bloodOpenedAt >= HIDE_DELAY_MS; }
 
     static DoorType parse(String message) {
         String plain = RngMeterParser.strip(message);
@@ -61,9 +85,6 @@ final class BloodRushCounter {
     }
 
     static Display display(BloodRushSettings settings, Counts counts) {
-        if (counts.incomplete()) {
-            return unknown("scanning " + counts.scanned() + "/" + CELLS);
-        }
         return new Display(format(settings.mainFormat, counts),
                 settings.showBreakdown ? format(settings.breakdownFormat, counts) : null);
     }

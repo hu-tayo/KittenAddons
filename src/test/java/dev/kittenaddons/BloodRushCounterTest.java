@@ -33,6 +33,7 @@ class BloodRushCounterTest {
         counter.receive(opened, 1000);
         assertEquals(0, counter.counts(FULL_SCAN).wither());
         assertEquals(1, counter.counts(FULL_SCAN).left());
+        assertTrue(counter.scanIncomplete());
         counter.receive(BloodRushCounter.parse("The BLOOD DOOR has been opened!"), 1000);
         counter.markOpened(4);
         counter.discover(5, WITHER);
@@ -62,22 +63,33 @@ class BloodRushCounterTest {
     }
 
     @Test
-    void showsScanProgressThenZeroWitherAndOneBlood() {
+    void requiresEvidenceBeforeCountingBlood() {
         var settings = new BloodRushSettings();
-        settings.showBreakdown = false;
         var counter = new BloodRushCounter();
-        assertEquals(new BloodRushCounter.Display("Rooms left: ?", "scanning 28/36"),
-                BloodRushCounter.display(settings, counter.counts(28)));
-        assertEquals(new BloodRushCounter.Display("Rooms left: 1", null),
-                BloodRushCounter.display(settings, counter.counts(FULL_SCAN)));
-        settings.showBreakdown = true;
+        assertFalse(counter.foundDoors());
+        assertEquals(0, counter.counts(FULL_SCAN).blood());
+        counter.discover(1, BLOOD);
+        assertTrue(counter.foundDoors());
         assertEquals(new BloodRushCounter.Display("Rooms left: 1", "0 wither · 1 blood"),
                 BloodRushCounter.display(settings, counter.counts(FULL_SCAN)));
-        counter.discover(1, BLOOD);
         assertTrue(counter.markOpened(1));
         counter.receive(BLOOD, 1000);
         assertEquals(new BloodRushCounter.Display("Rooms left: 0", "0 wither · 0 blood"),
                 BloodRushCounter.display(settings, counter.counts(28)));
+    }
+
+    @Test
+    void usesMapDiscoveriesOnlyWhenTheWorldHasNoWitherDoors() {
+        var counter = new BloodRushCounter();
+        counter.observeMap(2, false);
+        assertEquals(new BloodRushCounter.Counts(2, 0, 12), counter.counts(12));
+        counter.receive(WITHER, 1000);
+        counter.observeMap(2, true);
+        assertEquals(new BloodRushCounter.Counts(1, 1, 20), counter.counts(20));
+        counter.discover(1, WITHER);
+        counter.discover(2, WITHER);
+        counter.discover(3, WITHER);
+        assertEquals(new BloodRushCounter.Counts(2, 1, FULL_SCAN), counter.counts(FULL_SCAN));
     }
 
     @Test
