@@ -39,6 +39,10 @@ Enable Dungeon Floor Notes in `/ka` and enter a reminder under F4 or any other f
 
 Enable Dungeon Loadout Check in `/ka`, equip your gear, and use **Save current loadout** or `/ka loadout save`. Move a saved weapon or remove a saved armor piece, then use **Check current loadout** or `/ka loadout` to see the mismatch in local chat. Restore the gear and check again. The build and unit tests passed.
 
+**Dungeon Session Stats (2.5.4).** Odin and Devonian list end-of-run stats and splits, Athen lists carry tracking, SkyBlockPv provides profile statistics, and BirdAddon focuses on M4. Their published lists did not show a local, cross-run summary of observed scores and S+ rates by floor for the current client session. Totals use the RNG Tracker's deduplicated score events. They are profile-specific and last until the game closes or the module is disabled.
+
+Enable Dungeon Session Stats and RNG Tracker in `/ka`. Finish scored runs on one or more floors, then use **Show session stats** to check run counts, S+ rates and actual score averages and ranges. **Clear session stats** resets only the current profile's totals. The build and unit tests passed.
+
 ## Final verification
 
 Pending.
