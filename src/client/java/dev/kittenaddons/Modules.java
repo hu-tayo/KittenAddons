@@ -90,6 +90,8 @@ final class Modules {
             if (!v) BloodRushTracker.clear();
         });
         section("HUD");
+        add(number("Wither door offset", "Adjust the initial wither door count for each run.", -3, 3,
+                () -> blood.witherOffset, v -> blood.witherOffset = v, true));
         String templateTip = "Use %LEFT%, %WITHER%, %BLOOD% and & colour codes.";
         add(text("Main text format", templateTip, () -> blood.mainFormat, v -> blood.mainFormat = v, 1024));
         add(text("Breakdown line format", templateTip, () -> blood.breakdownFormat, v -> blood.breakdownFormat = v, 1024));

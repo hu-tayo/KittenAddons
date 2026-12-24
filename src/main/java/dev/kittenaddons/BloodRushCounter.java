@@ -22,6 +22,20 @@ final class BloodRushCounter {
     private final Map<Long, DoorType> doors = new HashMap<>();
     private final Set<Long> openedDoors = new HashSet<>();
     private int witherFound;
+    private final int offset;
+    private int routeTotal = -1;
+
+    BloodRushCounter() { this(0); }
+    BloodRushCounter(int offset) { this.offset = Math.clamp(offset, -3, 3); }
+
+    void setRouteTotal(int total) { routeTotal = total; }
+    int scannedWither() { return routeTotal >= 0 ? routeTotal : witherFound > 0 ? witherFound : mapWitherFound; }
+    int offset() { return offset; }
+    int shownInitial() { return Math.max(0, scannedWither() + offset); }
+    int uncorrectedRemaining() {
+        int chat = routeTotal >= 0 || witherFound > 0 ? witherOpenedInChat : witherOpenedInChat - chatAtFirstMapWither;
+        return Math.max(0, scannedWither() - chat);
+    }
     private boolean bloodFound;
     private boolean scanIncomplete;
     private int witherOpenedInChat;
@@ -49,7 +63,7 @@ final class BloodRushCounter {
         if (type == null || bloodOpened()) return false;
         if (type == DoorType.BLOOD) bloodOpened(now);
         else {
-            if (remainingWither() == 0) scanIncomplete = true;
+            if (remainingWither() == 0 && uncorrectedRemaining() == 0) scanIncomplete = true;
             witherOpenedInChat++;
         }
         return true;
@@ -71,9 +85,8 @@ final class BloodRushCounter {
     }
 
     private int remainingWither() {
-        if (witherFound > 0) return Math.max(0, witherFound - witherOpenedInChat);
-        // Keep black door discoveries for the run so a later colour change cannot decrement twice.
-        return Math.max(0, mapWitherFound - (witherOpenedInChat - chatAtFirstMapWither));
+        int chat = routeTotal >= 0 || witherFound > 0 ? witherOpenedInChat : witherOpenedInChat - chatAtFirstMapWither;
+        return Math.max(0, shownInitial() - chat);
     }
 
     boolean mapHasDoors() { return mapWitherFound > 0 || mapBloodFound; }

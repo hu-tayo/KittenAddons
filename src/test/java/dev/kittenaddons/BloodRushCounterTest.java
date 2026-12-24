@@ -9,6 +9,24 @@ class BloodRushCounterTest {
     private static final int FULL_SCAN = BloodRushCounter.CELLS;
 
     @Test
+    void appliesOffsetOnceAndClampsChatAndBlood() {
+        var counter = new BloodRushCounter(-1);
+        for (int i = 0; i < 3; i++) counter.discover(i, WITHER);
+        counter.discover(4, BLOOD);
+        assertEquals(2, counter.counts(FULL_SCAN).wither());
+        counter.receive(WITHER, 1);
+        assertEquals(1, counter.counts(FULL_SCAN).wither());
+        counter.receive(WITHER, 2);
+        counter.receive(WITHER, 3);
+        assertFalse(counter.scanIncomplete());
+        counter.receive(WITHER, 4);
+        assertTrue(counter.scanIncomplete());
+        counter.receive(BLOOD, 5);
+        assertEquals(0, counter.counts(FULL_SCAN).left());
+        assertEquals(0, new BloodRushCounter(-1).counts(FULL_SCAN).wither());
+    }
+
+    @Test
     void parsesExactDoorMessagesWithAnyRankAndName() {
         assertEquals(WITHER, BloodRushCounter.parse("Some_Name27 opened a WITHER door!"));
         assertEquals(WITHER, BloodRushCounter.parse(" §6[MVP§c++§6] §bOther_42 §aopened a WITHER door! "));

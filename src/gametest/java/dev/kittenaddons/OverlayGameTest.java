@@ -396,6 +396,7 @@ public final class OverlayGameTest implements FabricClientGameTest {
             }
             BloodRushTracker.clear();
             KittenAddonsClient.config.rng.enabled = false;
+            KittenAddonsClient.config.bloodRush.witherOffset = 0;
             RngMeterTracker.location("mini-blood", "SKYBLOCK", "dungeon", "");
             check(new BloodRushCounter.Display("Rooms left: ?", "waiting for dungeon").equals(BloodRushTracker.display()),
                     "Dungeon location without a floor should render a waiting HUD");
@@ -491,6 +492,7 @@ public final class OverlayGameTest implements FabricClientGameTest {
             check(BloodRushTracker.display() == null, "Blood Rush HUD still visible after leaving Catacombs");
             KittenAddonsClient.config.bloodRush.hideAfterBlood = true;
             KittenAddonsClient.config.rng.enabled = true;
+            KittenAddonsClient.config.bloodRush.witherOffset = -1;
         });
     }
 

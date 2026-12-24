@@ -93,7 +93,10 @@ public final class BloodRushTracker {
             run.watch();
             run.audit();
         }
+        boolean missed = type == BloodRushCounter.DoorType.WITHER
+                && run.counter.counts(0).wither() == 0 && run.counter.uncorrectedRemaining() == 0;
         run.counter.receive(type, time);
+        if (missed) LOGGER.info("[BloodRushDebug] scan missed a wither door");
         run.logTotals("chat " + type);
     }
 
@@ -131,7 +134,8 @@ public final class BloodRushTracker {
         ClientLevel level;
         String floor;
         int elapsed = -1;
-        final BloodRushCounter counter = new BloodRushCounter();
+        final BloodRushCounter counter = new BloodRushCounter(KittenAddonsClient.config.bloodRush.witherOffset);
+        boolean countLogged;
         final Set<Integer> cells = new HashSet<>();
         final Set<BloodRushRoute.Gap> pending = new LinkedHashSet<>();
         final Set<BloodRushRoute.Gap> changedRouteGaps = new HashSet<>();
@@ -232,6 +236,14 @@ public final class BloodRushTracker {
                 if (!counter.mapHasDoors()) LOGGER.info("[BloodRushDebug] map fallback used after scanning occupied cells");
                 counter.observeMap(mapWithers.size(), false);
             }
+            if (complete() && route.isEmpty() && counter.scannedWither() > 0) logInitialCount();
+        }
+
+        private void logInitialCount() {
+            if (countLogged) return;
+            countLogged = true;
+            LOGGER.info("[BloodRushDebug] Wither scanned={}, offset={}, shown={}", counter.scannedWither(),
+                    counter.offset(), counter.shownInitial());
         }
 
         private void scanGap(BloodRushRoute.Gap gap) {
@@ -271,6 +283,11 @@ public final class BloodRushTracker {
             }
             if (candidate.stream().noneMatch(this::isBloodDoor)) return;
             route = candidate;
+            int total = (int) route.stream().filter(gap -> doors.containsKey(gap)
+                    && doors.get(gap).type() == BloodRushCounter.DoorType.WITHER).count();
+            counter.setRouteTotal(total);
+            countLogged = false;
+            logInitialCount();
             pending.clear();
             doors.forEach((gap, door) -> {
                 if (door.type() == BloodRushCounter.DoorType.WITHER && !route.contains(gap) && loggedOffPath.add(gap)) {
@@ -293,6 +310,7 @@ public final class BloodRushTracker {
 
         private void invalidateRoute() {
             route = Set.of();
+            counter.setRouteTotal(-1);
             pending.addAll(gaps.keySet());
             LOGGER.info("[BloodRushDebug] rush path invalidated");
         }
@@ -306,12 +324,7 @@ public final class BloodRushTracker {
 
         BloodRushCounter.Counts counts() {
             if (route.isEmpty() || counter.bloodOpened()) return counter.counts(cells.size());
-            int wither = 0;
-            for (var gap : route) {
-                var door = doors.get(gap);
-                if (door != null && door.type() == BloodRushCounter.DoorType.WITHER && !opened.contains(gap)) wither++;
-            }
-            return new BloodRushCounter.Counts(wither, 1, cells.size());
+            return counter.counts(cells.size());
         }
 
         void watch() {

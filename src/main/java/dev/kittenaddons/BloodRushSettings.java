@@ -8,6 +8,7 @@ final class BloodRushSettings {
     boolean showBreakdown = true;
     boolean hideAfterBlood = true;
     boolean verboseDebug;
+    int witherOffset = -1;
     String mainFormat = MAIN_FORMAT;
     String breakdownFormat = BREAKDOWN_FORMAT;
     int textColor = 0xFFFFFF;
@@ -19,6 +20,7 @@ final class BloodRushSettings {
     void sanitize() {
         if (mainFormat == null) mainFormat = MAIN_FORMAT;
         if (breakdownFormat == null) breakdownFormat = BREAKDOWN_FORMAT;
+        witherOffset = Math.clamp(witherOffset, -3, 3);
         textColor = Math.clamp(textColor, 0, 0xFFFFFF);
         accentColor = Math.clamp(accentColor, 0, 0xFFFFFF);
         x = Double.isFinite(x) ? Math.clamp(x, 0, 1) : 0.02;
