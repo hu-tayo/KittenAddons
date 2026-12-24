@@ -35,6 +35,10 @@ Enable Dungeon Drop Streaks and RNG Meter in `/ka`, then open a floor's RNG Mete
 
 Enable Dungeon Floor Notes in `/ka` and enter a reminder under F4 or any other floor you intend to play. Join that floor and check local chat. Try a different note on the Master Mode version and leave a floor blank to test silence. The build and unit tests passed.
 
+**Dungeon Loadout Check (2.5.3).** Athen lists keybinds that activate loadouts. SkyBlockPv can view a profile's inventory. Odin, Devonian and BirdAddon list dungeon, item and waypoint helpers. Their published lists did not show a local comparison against a saved, slot-by-slot reference. Saved references include occupied hotbar and vanilla armor slots. The comparison uses the SkyBlock item ID when available and treats copies of the same ID as equivalent. It checks item identity, without comparing upgrades or stack counts.
+
+Enable Dungeon Loadout Check in `/ka`, equip your gear, and use **Save current loadout** or `/ka loadout save`. Move a saved weapon or remove a saved armor piece, then use **Check current loadout** or `/ka loadout` to see the mismatch in local chat. Restore the gear and check again. The build and unit tests passed.
+
 ## Final verification
 
 Pending.
