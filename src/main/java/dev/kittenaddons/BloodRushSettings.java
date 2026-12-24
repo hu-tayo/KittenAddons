@@ -7,6 +7,7 @@ final class BloodRushSettings {
     boolean enabled = true;
     boolean showBreakdown = true;
     boolean hideAfterBlood = true;
+    boolean verboseDebug;
     String mainFormat = MAIN_FORMAT;
     String breakdownFormat = BREAKDOWN_FORMAT;
     int textColor = 0xFFFFFF;

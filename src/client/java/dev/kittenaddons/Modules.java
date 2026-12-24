@@ -96,6 +96,8 @@ final class Modules {
         add(toggle("Show breakdown line", "Display the wither and blood door counts.", () -> blood.showBreakdown, v -> blood.showBreakdown = v));
         add(toggle("Hide after blood opens", "Hide the counter three seconds after the blood door opens.",
                 () -> blood.hideAfterBlood, v -> blood.hideAfterBlood = v));
+        add(toggle("Verbose debug", "Log block histograms around dungeon gaps.",
+                () -> blood.verboseDebug, v -> blood.verboseDebug = v));
         pair(colour("Text colour", "Default colour of the main line.", () -> blood.textColor, v -> blood.textColor = v),
                 colour("Accent colour", "Default colour of the breakdown and scan progress.", () -> blood.accentColor, v -> blood.accentColor = v));
         add(action("Edit Blood Rush HUD", "Move and resize the Blood Rush Counter.",

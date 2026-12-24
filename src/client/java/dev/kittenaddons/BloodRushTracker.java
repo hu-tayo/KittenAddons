@@ -1,34 +1,47 @@
 package dev.kittenaddons;
 
-import java.util.BitSet;
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeMap;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.MapItem;
-import net.minecraft.world.level.block.Block;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-final class BloodRushTracker {
+public final class BloodRushTracker {
     private static final Logger LOGGER = LoggerFactory.getLogger("kittenaddons");
     private static final int GRID_ORIGIN = -185;
     private static final int CELL_SIZE = 32;
-    private static final long SCAN_INTERVAL_MS = 1000;
+    private static final int SIZE = BloodRushCounter.GRID_SIZE;
     private static final long HUD_LOG_INTERVAL_MS = 5000;
     private static Run run;
 
     private BloodRushTracker() {}
 
-    static void initialize() { LOGGER.info("[BloodRushDebug] Module initialised"); }
+    static void initialize() {
+        ClientChunkEvents.CHUNK_LOAD.register((level, chunk) -> {
+            if (run != null && run.level == level) run.chunkChanged(chunk.getPos().x(), chunk.getPos().z());
+        });
+        LOGGER.info("[BloodRushDebug] Module initialised");
+    }
+
+    public static void blockChanged(ClientLevel level, BlockPos pos) {
+        if (run != null && run.level == level && pos.getY() >= 68 && pos.getY() <= 72) {
+            if (run.route.isEmpty()) run.chunkChanged(pos.getX() >> 4, pos.getZ() >> 4);
+            else run.routeChanged(pos);
+        }
+    }
 
     static boolean enabled() { return KittenAddonsClient.config.bloodRush.enabled; }
 
@@ -36,7 +49,7 @@ final class BloodRushTracker {
 
     static void world(ClientLevel level) {
         if (run == null || run.level == level) return;
-        if (run.level == null) run.level = level;
+        if (run.level == null) { run.level = level; run.seedCells(); }
         else clear();
     }
 
@@ -52,42 +65,51 @@ final class BloodRushTracker {
             run.floor = floor;
             LOGGER.info("[BloodRushDebug] Run started, floor: {}", floor);
             LOGGER.info("[BloodRushDebug] Scan starting: grid anchor x={} z={}, spacing={}, door probe y={}–{}",
-                    GRID_ORIGIN, GRID_ORIGIN, CELL_SIZE, BloodRushWorldScan.MIN_Y, BloodRushWorldScan.MAX_Y);
+                    GRID_ORIGIN, GRID_ORIGIN, CELL_SIZE, 69, 72);
         }
         if (elapsed >= 0) run.elapsed = elapsed;
     }
 
     static void tick(Minecraft mc) {
         if (!enabled() || run == null || run.level == null || mc.player == null || run.floor == null) return;
-        long now = now();
-        if (now - run.lastScan >= SCAN_INTERVAL_MS) {
-            var item = mc.player.getInventory().getItem(8);
-            var map = item.is(Items.FILLED_MAP) ? MapItem.getSavedData(item, run.level) : null;
-            if (!run.worldScanStable) run.scanWorld();
-            if (run.cells.cardinality() == BloodRushCounter.CELLS && run.witherFound == 0) run.scanMap(map == null ? null : map.colors);
-            run.lastScan = now;
-        }
-        run.checkOpenDoors();
+        if (run.counter.bloodOpened()) return;
+        var item = mc.player.getInventory().getItem(8);
+        var map = item.is(Items.FILLED_MAP) ? MapItem.getSavedData(item, run.level) : null;
+        run.updateMap(map == null ? null : map.colors);
+        run.scan();
+        run.watch();
     }
 
     static void receive(Component message, boolean overlay) {
         if (overlay || !enabled() || run == null) return;
         var type = BloodRushCounter.parse(message.getString());
         if (type == null) return;
-        boolean missed = type == BloodRushCounter.DoorType.WITHER && run.counter.counts(run.cells.cardinality()).wither() == 0;
-        if (run.counter.receive(type, now())) {
-            if (missed) LOGGER.info("[BloodRushDebug] scan missed a wither door");
-            run.logTotals("chat " + type);
+        if (run.counter.bloodOpened()) return;
+        long time = now();
+        if (type == BloodRushCounter.DoorType.WITHER) {
+            var player = Minecraft.getInstance().player;
+            if (player != null) run.messages.add(new Opening(time, player.position()));
+        } else {
+            run.watch();
+            run.audit();
         }
+        run.counter.receive(type, time);
+        run.logTotals("chat " + type);
     }
 
     static BloodRushCounter.Display display() {
         if (!enabled() || run == null) return null;
         var settings = KittenAddonsClient.config.bloodRush;
         if (settings.hideAfterBlood && run.counter.hidden(now())) return null;
-        var counts = run.counter.counts(run.cells.cardinality());
-        String status = run.status();
-        if (status != null) return BloodRushCounter.unknown(status);
+        var counts = run.counts();
+        if (!run.counter.bloodOpened() && run.route.isEmpty()) {
+            if (run.floor == null) return BloodRushCounter.unknown("waiting for dungeon");
+            if (run.counter.scanIncomplete()) return BloodRushCounter.unknown("scan incomplete");
+            if (!run.counter.foundDoors() && run.complete()) return BloodRushCounter.unknown("no doors found");
+            var display = BloodRushCounter.display(settings, counts);
+            return new BloodRushCounter.Display(display.main(), display.detail() == null
+                    ? "estimate" : display.detail() + " \u00b7 estimate");
+        }
         return BloodRushCounter.display(settings, counts);
     }
 
@@ -103,232 +125,237 @@ final class BloodRushTracker {
 
     private static long now() { return System.nanoTime() / 1_000_000; }
 
+    private record Opening(long time, Vec3 position) {}
+
     private static final class Run {
         ClientLevel level;
         String floor;
         int elapsed = -1;
         final BloodRushCounter counter = new BloodRushCounter();
-        final BitSet cells = new BitSet(BloodRushCounter.CELLS);
-        final Set<BlockPos> scannedGaps = new HashSet<>();
-        final Set<BlockPos> worldDoorGaps = new HashSet<>();
-        final Map<BlockPos, Set<Block>> unknownDoors = new HashMap<>();
-        final Map<Integer, Integer> heights = new TreeMap<>();
-        final Map<BlockPos, List<BlockPos>> closedColumns = new HashMap<>();
-        final Map<BloodRushMap.Pixel, Integer> mapColors = new HashMap<>();
-        final Set<BloodRushMap.Pixel> mapWitherDoors = new HashSet<>();
-        BloodRushMap.Layout mapLayout;
-        String mapStatus;
-        long lastScan;
+        final Set<Integer> cells = new HashSet<>();
+        final Set<BloodRushRoute.Gap> pending = new LinkedHashSet<>();
+        final Set<BloodRushRoute.Gap> changedRouteGaps = new HashSet<>();
+        final Map<BloodRushRoute.Gap, BlockPos> gaps = new HashMap<>();
+        final Map<BloodRushRoute.Gap, BloodRushWorldScan.Door> doors = new HashMap<>();
+        final Map<BloodRushRoute.Gap, Boolean> passages = new HashMap<>();
+        final Set<BloodRushRoute.Gap> opened = new HashSet<>();
+        final Set<BloodRushRoute.Gap> matched = new HashSet<>();
+        final Set<BloodRushRoute.Gap> loggedOffPath = new HashSet<>();
+        final Set<BloodRushRoute.Gap> loggedHistograms = new HashSet<>();
+        final Set<BloodRushMap.Pixel> mapWithers = new HashSet<>();
+        final ArrayDeque<Opening> messages = new ArrayDeque<>();
+        Set<BloodRushRoute.Gap> route = Set.of();
+        BloodRushMap.Rooms rooms;
+        byte[] mapSnapshot;
         long lastHudLog;
-        boolean attemptedScan;
-        boolean worldScanStable;
-        Integer doorY;
-        int witherFound;
-        int bloodFound;
-        final Map<BlockPos, BloodRushWorldScan.Door> bloodCandidates = new HashMap<>();
-        BloodRushWorldScan.Door selectedBlood;
-        boolean allowFallback;
 
         Run(ClientLevel level, long now) {
             this.level = level;
-            lastScan = now - SCAN_INTERVAL_MS;
             lastHudLog = now - HUD_LOG_INTERVAL_MS;
+            for (int cell = 0; cell < BloodRushCounter.CELLS; cell++) {
+                BlockPos center = center(cell);
+                if (cell % SIZE + 1 < SIZE) gaps.put(new BloodRushRoute.Gap(cell, cell + 1), center.offset(16, 0, 0));
+                if (cell / SIZE + 1 < SIZE) gaps.put(new BloodRushRoute.Gap(cell, cell + SIZE), center.offset(0, 0, 16));
+            }
+            pending.addAll(gaps.keySet());
+            if (level != null) seedCells();
         }
 
-        String status() {
-            if (counter.bloodOpened()) return null;
-            if (counter.scanIncomplete()) return "scan incomplete";
-            if (!attemptedScan) return "waiting for dungeon";
-            if (counter.mapHasDoors() && witherFound == 0) return null;
-            int scanned = cells.cardinality();
-            if (scanned < BloodRushCounter.CELLS) return "scanning " + scanned + "/" + BloodRushCounter.CELLS;
-            return counter.foundDoors() ? null : "no doors found";
+        private BlockPos center(int cell) {
+            return new BlockPos(GRID_ORIGIN + CELL_SIZE * (cell % SIZE), 69, GRID_ORIGIN + CELL_SIZE * (cell / SIZE));
         }
 
-        void scanWorld() {
-            int previousCells = cells.cardinality();
-            var previousHeights = new TreeMap<>(heights);
-            int grid = BloodRushCounter.GRID_SIZE;
-            for (int row = 0; row < grid; row++) {
-                for (int column = 0; column < grid; column++) {
-                    int x = GRID_ORIGIN + column * CELL_SIZE;
-                    int z = GRID_ORIGIN + row * CELL_SIZE;
-                    boolean east = column + 1 == grid || sampleGap(new BlockPos(x + CELL_SIZE / 2, 0, z), true);
-                    boolean south = row + 1 == grid || sampleGap(new BlockPos(x, 0, z + CELL_SIZE / 2), false);
-                    if (east && south && loaded(new BlockPos(x, 0, z))) cells.set(row * grid + column);
+        void seedCells() {
+            for (int cell = 0; cell < BloodRushCounter.CELLS; cell++) if (loaded(center(cell))) cells.add(cell);
+        }
+
+        void chunkChanged(int x, int z) {
+            if (!route.isEmpty()) return;
+            for (int cell = 0; cell < BloodRushCounter.CELLS; cell++) {
+                if (inChunk(center(cell), x, z)) cells.add(cell);
+            }
+            gaps.forEach((gap, pos) -> {
+                if (inChunk(pos, x, z)) pending.add(gap);
+            });
+        }
+
+        private boolean inChunk(BlockPos pos, int x, int z) {
+            return pos.getX() >> 4 == x && pos.getZ() >> 4 == z;
+        }
+
+        void routeChanged(BlockPos pos) {
+            for (var gap : route) {
+                BlockPos anchor = gaps.get(gap);
+                if (Math.abs(anchor.getX() - pos.getX()) <= 2 && Math.abs(anchor.getZ() - pos.getZ()) <= 2) {
+                    changedRouteGaps.add(gap);
                 }
             }
-            if (cells.cardinality() == BloodRushCounter.CELLS && witherFound == 0 && bloodCandidates.isEmpty()) allowFallback = true;
-            selectBlood();
-            boolean heightsChanged = !previousHeights.equals(heights);
-            if (!attemptedScan || heightsChanged) LOGGER.info("[BloodRushDebug] Observed door heights (Y=gap count): {}", heights);
-            if (heightsChanged) selectDoorHeight();
-            boolean complete = cells.cardinality() == BloodRushCounter.CELLS && previousCells == cells.cardinality();
-            boolean firstScan = !attemptedScan;
-            attemptedScan = true;
-            worldScanStable = complete && !heightsChanged && witherFound > 0 && bloodFound > 0;
-            if (worldScanStable) {
-                logTotals("scan stable");
-            } else if (firstScan || heightsChanged || previousCells != cells.cardinality()) {
-                logTotals("scan progress");
-            }
         }
 
-        private boolean sampleGap(BlockPos gap, boolean east) {
-            var chunk = level.getChunkSource().getChunkNow(gap.getX() >> 4, gap.getZ() >> 4);
-            if (chunk == null) return scannedGaps.contains(gap);
-            if (worldDoorGaps.contains(gap)) return true;
-            boolean firstSample = scannedGaps.add(gap);
-            var scan = BloodRushWorldScan.scan(chunk, gap, east, firstSample);
-            if (firstSample) {
-                LOGGER.info("[BloodRushDebug] gap ({}, {}): {}", gap.getX(), gap.getZ(), scan.histogram());
-            }
-            for (var candidate : scan.doors()) {
-                if (candidate.type() == null && unknownDoors.computeIfAbsent(gap, ignored -> new HashSet<>()).add(candidate.block())) {
-                    LOGGER.info("[BloodRushDebug] unknown door type: {} at {} (gap {}, {})",
-                            BloodRushWorldScan.blockId(candidate.block()), candidate.pos().toShortString(), gap.getX(), gap.getZ());
-                }
-            }
-            var door = scan.doors().stream().filter(candidate -> candidate.type() != null && (candidate.pos().getY() == 69 || allowFallback))
-                    .min(Comparator.comparingInt(candidate -> Math.abs(candidate.pos().getY() - 69)))
-                    .orElse(null);
-            if (door != null) {
-                worldDoorGaps.add(gap);
-                if (door.type() == BloodRushCounter.DoorType.BLOOD) bloodCandidates.put(gap, door);
-                else register(door);
-            } else if (firstSample) {
-                LOGGER.info("[BloodRushDebug] Door probe miss at x={}, z={}: y=69 {}, y=99 {}", gap.getX(), gap.getZ(),
-                        BloodRushWorldScan.blockId(chunk.getBlockState(gap.atY(69)).getBlock()),
-                        BloodRushWorldScan.blockId(chunk.getBlockState(gap.atY(99)).getBlock()));
-            }
-            return true;
-        }
-
-        private void selectBlood() {
-            if (bloodCandidates.isEmpty()) return;
-            var best = bloodCandidates.values().stream().max(Comparator.comparingInt(this::redRoomScore)).orElseThrow();
-            if (selectedBlood != null && !selectedBlood.pos().equals(best.pos())) {
-                counter.removeBlood(selectedBlood.pos().asLong());
-                closedColumns.remove(selectedBlood.pos());
-                bloodFound = 0;
-            }
-            if (selectedBlood == null || !selectedBlood.pos().equals(best.pos())) {
-                selectedBlood = best;
-                register(best);
-            }
-            for (var door : bloodCandidates.values()) {
-                if (!door.pos().equals(best.pos())) LOGGER.info("[BloodRushDebug] rejected {} at {}: adjacent room has fewer red terracotta blocks", BloodRushWorldScan.blockId(door.block()), door.pos().toShortString());
-            }
-        }
-
-        private int redRoomScore(BloodRushWorldScan.Door door) {
-            int x = door.pos().getX(), z = door.pos().getZ();
-            boolean east = Math.floorMod(x - GRID_ORIGIN, CELL_SIZE) != 0;
-            int best = 0;
-            for (int direction : new int[]{-1, 1}) {
-                int cx = x + (east ? direction * 16 : 0);
-                int cz = z + (east ? 0 : direction * 16);
-                int count = 0;
-                for (int dx = -15; dx <= 15; dx++) for (int dz = -15; dz <= 15; dz++) {
-                    var pos = new BlockPos(cx + dx, 0, cz + dz);
-                    if (!loaded(pos)) continue;
-                    var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
-                    for (int y = BloodRushWorldScan.MIN_Y; y <= BloodRushWorldScan.MAX_Y; y++)
-                        if (chunk.getBlockState(pos.atY(y)).is(net.minecraft.world.level.block.Blocks.DYED_TERRACOTTA.red())) count++;
-                }
-                best = Math.max(best, count);
-            }
-            return best;
-        }
-
-        private void selectDoorHeight() {
-            int mostGaps = 0;
-            for (var height : heights.entrySet()) {
-                if (height.getValue() > mostGaps) {
-                    doorY = height.getKey();
-                    mostGaps = height.getValue();
-                }
-            }
-            LOGGER.info("[BloodRushDebug] Selected door Y: {} ({} gaps)", doorY, mostGaps);
-        }
-
-        private void register(BloodRushWorldScan.Door door) {
-            BlockPos pos = door.pos();
-            if (!counter.discover(pos.asLong(), door.type())) return;
-            if (door.type() == BloodRushCounter.DoorType.WITHER) witherFound++;
-            else bloodFound++;
-            heights.merge(pos.getY(), 1, Integer::sum);
-            closedColumns.put(pos, door.face());
-            String block = BloodRushWorldScan.blockId(door.block());
-            LOGGER.info("[BloodRushDebug] Door height candidate: {} at {} block={}", door.type(), pos.toShortString(), block);
-            LOGGER.info("[BloodRushDebug] {} door at {} block={} face={}", door.type(), pos.toShortString(), block, door.face());
-        }
-
-        void scanMap(byte[] colors) {
-            if (colors == null) {
-                logMapStatus("waiting for slot 9 map data");
-                return;
-            }
+        void updateMap(byte[] colors) {
+            if (colors == null || Arrays.equals(colors, mapSnapshot)) return;
+            mapSnapshot = colors.clone();
             var scan = BloodRushMap.scan(colors);
-            if (scan == null) {
-                logMapStatus("no green entrance tile in slot 9 map data");
-                return;
+            if (scan == null) return;
+            var observed = BloodRushMap.rooms(colors, scan.layout(), floor);
+            if (rooms == null) LOGGER.info("[BloodRushDebug] Dungeon map layout: {}", scan.layout());
+            if (!route.isEmpty() && (rooms.entrance() != observed.entrance() || rooms.blood() != observed.blood())) {
+                if (observed.entrance() < 0 || observed.blood() < 0) return;
+                invalidateRoute();
             }
-            if (!scan.layout().equals(mapLayout)) {
-                mapLayout = scan.layout();
-                LOGGER.info("[BloodRushDebug] Dungeon map layout: tile={} stride={} origin=({}, {})",
-                        mapLayout.roomSize(), mapLayout.stride(), mapLayout.x(), mapLayout.z());
-            }
-            mapStatus = null;
-            boolean blood = false;
-            int witherLocked = 0;
-            for (var entry : scan.doors().entrySet()) {
-                var pixel = entry.getKey();
-                int color = entry.getValue();
-                var previous = mapColors.get(pixel);
-                if (previous == null || previous != color) {
+            rooms = observed;
+            scan.doors().forEach((pixel, color) -> {
+                if (BloodRushMap.wither(color) && mapWithers.add(pixel)) {
                     LOGGER.info("[BloodRushDebug] map door pixel ({}, {}): colour ID {}", pixel.x(), pixel.z(), color);
                 }
-                if (BloodRushMap.wither(color)) {
-                    mapWitherDoors.add(pixel);
-                    witherLocked++;
+            });
+        }
+
+        void scan() {
+            for (var gap : changedRouteGaps) {
+                if (!doors.containsKey(gap) && !openPassage(gaps.get(gap))) {
+                    invalidateRoute();
+                    break;
                 }
-                blood |= BloodRushMap.blood(color);
             }
-            boolean changed = !mapColors.equals(scan.doors());
-            mapColors.clear();
-            mapColors.putAll(scan.doors());
-            counter.observeMap(mapWitherDoors.size(), blood);
-            if (!mapWitherDoors.isEmpty()) logMapStatus("map fallback used after scanning 36 cells with zero coal doors");
-            if (changed) {
-                LOGGER.info("[BloodRushDebug] map scan: {} black wither pixels ({} seen this run), red blood door={}, wither source={}",
-                        witherLocked, mapWitherDoors.size(), blood, witherFound > 0 ? "world" : "map fallback");
-            }
-        }
-
-        private void logMapStatus(String status) {
-            if (!status.equals(mapStatus)) LOGGER.info("[BloodRushDebug] Dungeon map: {}", status);
-            mapStatus = status;
-        }
-
-        void checkOpenDoors() {
-            var iterator = closedColumns.entrySet().iterator();
-            while (iterator.hasNext()) {
-                var door = iterator.next();
-                if (!loaded(door.getKey()) || !door.getValue().stream().allMatch(pos -> level.getBlockState(pos).isAir())) continue;
-                counter.markOpened(door.getKey().asLong());
+            changedRouteGaps.clear();
+            if (!route.isEmpty()) return;
+            var iterator = pending.iterator();
+            for (int budget = 4; budget > 0 && iterator.hasNext(); budget--) {
+                var gap = iterator.next();
                 iterator.remove();
-                logTotals("air at " + door.getKey().toShortString());
+                scanGap(gap);
+            }
+            resolveRoute();
+            if (complete() && !mapWithers.isEmpty() && doors.values().stream().noneMatch(
+                    door -> door.type() == BloodRushCounter.DoorType.WITHER)) {
+                if (!counter.mapHasDoors()) LOGGER.info("[BloodRushDebug] map fallback used after scanning occupied cells");
+                counter.observeMap(mapWithers.size(), false);
             }
         }
 
-        private boolean loaded(BlockPos pos) { return level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) != null; }
+        private void scanGap(BloodRushRoute.Gap gap) {
+            BlockPos pos = gaps.get(gap);
+            var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+            if (chunk == null) return;
+            boolean east = gap.second() - gap.first() == 1;
+            if (KittenAddonsClient.config.bloodRush.verboseDebug && loggedHistograms.add(gap)) {
+                LOGGER.info("[BloodRushDebug] gap ({}, {}): {}", pos.getX(), pos.getZ(), BloodRushWorldScan.histogram(chunk, pos, east));
+            }
+            passages.put(gap, openPassage(pos));
+            if (doors.containsKey(gap)) return;
+            var door = BloodRushWorldScan.face(chunk, pos, east);
+            if (door == null) return;
+            doors.put(gap, door);
+            counter.discover((long) gap.first() * BloodRushCounter.CELLS + gap.second(), door.type());
+            LOGGER.info("[BloodRushDebug] {} door at {} block={} connects {}\u2194{}", door.type(),
+                    coordinates(door.pos()), BloodRushWorldScan.blockId(door.block()), gap.first(), gap.second());
+        }
+
+        private void resolveRoute() {
+            if (rooms == null || rooms.entrance() < 0 || rooms.blood() < 0) return;
+            var links = new LinkedHashSet<>(rooms.links().keySet());
+            links.addAll(doors.keySet());
+            passages.forEach((gap, open) -> { if (open) links.add(gap); });
+            links.removeIf(gap -> !rooms.cells().contains(gap.first()) || !rooms.cells().contains(gap.second()));
+            links.removeIf(gap -> (isBloodDoor(gap) || BloodRushMap.blood(rooms.links().getOrDefault(gap, 0)))
+                    && gap.first() != rooms.blood() && gap.second() != rooms.blood());
+            var merged = new HashSet<>(rooms.merged());
+            merged.removeAll(doors.keySet());
+            var candidate = BloodRushRoute.shortest(rooms.entrance(), rooms.blood(), links, merged);
+            if (candidate.isEmpty()) return;
+            for (var gap : candidate) {
+                int color = rooms.links().getOrDefault(gap, 0);
+                if (!doors.containsKey(gap) && (BloodRushMap.wither(color) || BloodRushMap.blood(color)
+                        || !Boolean.TRUE.equals(passages.get(gap)))) return;
+            }
+            if (candidate.stream().noneMatch(this::isBloodDoor)) return;
+            route = candidate;
+            pending.clear();
+            doors.forEach((gap, door) -> {
+                if (door.type() == BloodRushCounter.DoorType.WITHER && !route.contains(gap) && loggedOffPath.add(gap)) {
+                    LOGGER.info("[BloodRushDebug] off-path wither door at {} (connects {}\u2194{})",
+                            coordinates(door.pos()), gap.first(), gap.second());
+                }
+            });
+            logTotals("rush path resolved");
+        }
+
+        private boolean isBloodDoor(BloodRushRoute.Gap gap) {
+            var door = doors.get(gap);
+            return door != null && door.type() == BloodRushCounter.DoorType.BLOOD;
+        }
+
+        private boolean openPassage(BlockPos pos) {
+            return level.getBlockState(pos).isAir() && level.getBlockState(pos.above()).isAir()
+                    && level.getBlockState(pos.below()).blocksMotion();
+        }
+
+        private void invalidateRoute() {
+            route = Set.of();
+            pending.addAll(gaps.keySet());
+            LOGGER.info("[BloodRushDebug] rush path invalidated");
+        }
+
+        boolean complete() {
+            if (rooms == null) return cells.size() == BloodRushCounter.CELLS && passages.size() == gaps.size();
+            return BloodRushRoute.complete(rooms.cells(), cells) && gaps.keySet().stream()
+                    .filter(gap -> rooms.cells().contains(gap.first()) && rooms.cells().contains(gap.second()))
+                    .allMatch(passages::containsKey);
+        }
+
+        BloodRushCounter.Counts counts() {
+            if (route.isEmpty() || counter.bloodOpened()) return counter.counts(cells.size());
+            int wither = 0;
+            for (var gap : route) {
+                var door = doors.get(gap);
+                if (door != null && door.type() == BloodRushCounter.DoorType.WITHER && !opened.contains(gap)) wither++;
+            }
+            return new BloodRushCounter.Counts(wither, 1, cells.size());
+        }
+
+        void watch() {
+            long time = now();
+            while (!messages.isEmpty() && time - messages.peek().time() > 3000) messages.remove();
+            Set<BloodRushRoute.Gap> watched = route.isEmpty() ? doors.keySet() : route;
+            var newlyOpened = new HashSet<BloodRushRoute.Gap>();
+            for (var gap : watched) {
+                var door = doors.get(gap);
+                if (door == null || !loaded(door.pos()) || opened.contains(gap)) continue;
+                if (door.face().stream().allMatch(pos -> level.getBlockState(pos).isAir())) {
+                    opened.add(gap);
+                    if (door.type() == BloodRushCounter.DoorType.WITHER) newlyOpened.add(gap);
+                }
+            }
+            while (!newlyOpened.isEmpty() && !messages.isEmpty()) {
+                var message = messages.remove();
+                var nearest = newlyOpened.stream().min(Comparator.comparingDouble(gap ->
+                        Vec3.atCenterOf(doors.get(gap).pos()).distanceToSqr(message.position()))).orElseThrow();
+                matched.add(nearest);
+                newlyOpened.remove(nearest);
+            }
+        }
+
+        void audit() {
+            var counted = route.isEmpty() ? doors.keySet() : route;
+            for (var gap : counted) {
+                var door = doors.get(gap);
+                if (door == null || door.type() != BloodRushCounter.DoorType.WITHER) continue;
+                LOGGER.info("[BloodRushDebug] AUDIT: wither door at {} matched chat: {}", coordinates(door.pos()), matched.contains(gap));
+                if (!opened.contains(gap)) LOGGER.info("[BloodRushDebug] AUDIT: counted but never opened: {}", coordinates(door.pos()));
+            }
+        }
+
+        private boolean loaded(BlockPos pos) {
+            return level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) != null;
+        }
+
+        private String coordinates(BlockPos pos) { return pos.getX() + "," + pos.getY() + "," + pos.getZ(); }
 
         void logTotals(String source) {
-            var counts = counter.counts(cells.cardinality());
-            LOGGER.info("[BloodRushDebug] {}: scanned {}/{}, detected {} wither and {} blood, remaining {} wither + {} blood = {}",
-                    source, cells.cardinality(), BloodRushCounter.CELLS, witherFound, bloodFound,
-                    counts.wither(), counts.blood(), status() != null ? "?" : counts.left());
+            var counts = counts();
+            LOGGER.info("[BloodRushDebug] {}: {} wither + {} blood = {}{}", source, counts.wither(),
+                    counts.blood(), counts.left(), route.isEmpty() && !counter.bloodOpened() ? " (estimate)" : "");
         }
     }
 }

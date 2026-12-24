@@ -2,6 +2,8 @@ package dev.kittenaddons;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.LinkedHashSet;
 
 final class BloodRushMap {
     static final int SIZE = 128;
@@ -14,6 +16,53 @@ final class BloodRushMap {
         int stride() { return roomSize + 4; }
     }
     record Scan(Layout layout, Map<Pixel, Integer> doors) {}
+    record Rooms(Set<Integer> cells, int entrance, int blood, Map<BloodRushRoute.Gap, Integer> links,
+                 Set<BloodRushRoute.Gap> merged) {}
+
+    static Rooms rooms(byte[] colors, Layout layout, String floor) {
+        int originX = "F1".equals(floor) ? 22 : layout.x();
+        int originZ = layout.z();
+        int width = layout.roomSize();
+        int stride = layout.stride();
+        Set<Integer> cells = new LinkedHashSet<>();
+        Map<BloodRushRoute.Gap, Integer> links = new LinkedHashMap<>();
+        Set<BloodRushRoute.Gap> merged = new LinkedHashSet<>();
+        int entrance = -1;
+        int blood = -1;
+        int size = BloodRushCounter.GRID_SIZE;
+        for (int row = 0; row < size; row++) {
+            for (int column = 0; column < size; column++) {
+                int x = originX + column * stride + width / 2;
+                int z = originZ + row * stride + width / 2;
+                if (x >= SIZE || z >= SIZE) continue;
+                int cell = row * size + column;
+                int center = color(colors, x, z);
+                // Room corners still identify occupied tiles when a checkmark covers the center.
+                int corner = color(colors, x - width / 2, z - width / 2);
+                if (center != 0 || corner != 0) cells.add(cell);
+                if (corner == ENTRANCE_GREEN || center == ENTRANCE_GREEN) entrance = cell;
+                if (blood(corner)) blood = cell;
+                if (column + 1 < size && x + stride < SIZE) {
+                    int gapX = x - width / 2 + width + 1;
+                    addLink(links, merged, new BloodRushRoute.Gap(cell, cell + 1),
+                            color(colors, gapX, z), color(colors, gapX, z - width / 2 + 1));
+                }
+                if (row + 1 < size && z + stride < SIZE) {
+                    int gapZ = z - width / 2 + width + 1;
+                    addLink(links, merged, new BloodRushRoute.Gap(cell, cell + size),
+                            color(colors, x, gapZ), color(colors, x - width / 2 + 1, gapZ));
+                }
+            }
+        }
+        return new Rooms(cells, entrance, blood, links, merged);
+    }
+
+    private static void addLink(Map<BloodRushRoute.Gap, Integer> links, Set<BloodRushRoute.Gap> merged,
+                                BloodRushRoute.Gap gap, int color, int shoulder) {
+        if (color == 0) return;
+        links.put(gap, color);
+        if (shoulder != 0 && shoulder == color) merged.add(gap);
+    }
 
     private BloodRushMap() {}
 

@@ -417,7 +417,7 @@ public final class OverlayGameTest implements FabricClientGameTest {
             item.set(DataComponents.MAP_ID, id);
             mc.player.getInventory().setItem(8, item);
         });
-        context.waitFor(mc -> new BloodRushCounter.Display("Rooms left: 1", "1 wither · 0 blood")
+        context.waitFor(mc -> new BloodRushCounter.Display("Rooms left: 1", "1 wither · 0 blood · estimate")
                 .equals(BloodRushTracker.display()), 100);
 
         var firstDoor = new net.minecraft.core.BlockPos(-105, 69, -121);
@@ -463,6 +463,28 @@ public final class OverlayGameTest implements FabricClientGameTest {
         sendDungeonMessage(world, "The BLOOD DOOR has been opened!");
         context.waitFor(mc -> bloodRushMain("Rooms left: 0"), 100);
         context.waitFor(mc -> BloodRushTracker.display() == null, 150);
+        world.getServer().runOnServer(server -> {
+            setBloodRushDoor(server.overworld(), firstDoor, true, coal);
+            setBloodRushDoor(server.overworld(), secondDoor, false, coal);
+        });
+        sendDungeonMessage(world, "[MVP++] TestPlayer entered The Catacombs, Floor VI!");
+        context.waitFor(mc -> bloodRushMain("Rooms left: 4"), 100);
+        context.runOnClient(mc -> {
+            var id = new net.minecraft.world.level.saveddata.maps.MapId(9001);
+            var map = mc.level.getMapData(id);
+            java.util.Arrays.fill(map.colors, (byte) 0);
+            paintBloodRushRoom(map, 2, 2, 30);
+            paintBloodRushRoom(map, 3, 2, 63);
+            paintBloodRushRoom(map, 3, 3, 63);
+            paintBloodRushRoom(map, 3, 4, 18);
+            paintBloodRushRoom(map, 2, 3, 63);
+            map.setColor(68, 58, (byte) 119);
+            map.setColor(80, 68, (byte) 119);
+            map.setColor(80, 90, (byte) 18);
+            map.setColor(68, 80, (byte) 119);
+        });
+        context.waitFor(mc -> new BloodRushCounter.Display("Rooms left: 3", "2 wither · 1 blood")
+                .equals(BloodRushTracker.display()), 100);
         context.runOnClient(mc -> {
             RngMeterTracker.location("mini-hub", "SKYBLOCK", "hub", "");
             KittenAddonsClient.config.bloodRush.hideAfterBlood = false;
@@ -470,6 +492,15 @@ public final class OverlayGameTest implements FabricClientGameTest {
             KittenAddonsClient.config.bloodRush.hideAfterBlood = true;
             KittenAddonsClient.config.rng.enabled = true;
         });
+    }
+
+    private static void paintBloodRushRoom(net.minecraft.world.level.saveddata.maps.MapItemSavedData map,
+                                          int column, int row, int color) {
+        int startX = 5 + column * 22;
+        int startZ = 5 + row * 22;
+        for (int z = startZ; z < startZ + 18; z++) {
+            for (int x = startX; x < startX + 18; x++) map.setColor(x, z, (byte) color);
+        }
     }
 
     private static void setBloodRushDoor(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos pos,
