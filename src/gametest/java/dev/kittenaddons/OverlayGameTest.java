@@ -625,6 +625,17 @@ public final class OverlayGameTest implements FabricClientGameTest {
                     mc.gui.hud.getChat().addClientSystemMessage(Component.literal("Score: 280 (S)"));
                     var master = RngMeterTracker.profile().meter("M4");
                     check(master.current == 196 && master.scores.equals(List.of(196)), "Client-added S score was missed");
+                    master.item = "Second Master Star";
+                    String username = mc.player.getGameProfile().name();
+                    var found = Component.literal("[VIP] " + username + " just found a Second Master Star!");
+                    canceled.onReceiveGameMessageCanceled(found, false);
+                    check(master.current == 0 && master.dropSeen, "Canceled drop announcement did not reset M4");
+                    master.current = 25;
+                    showRngMenu(mc, "Obsidian Chest", rngItem("Second Master Star ✪"));
+                    check(master.current == 25, "Reward chest reset an already detected drop");
+                    mc.gui.setScreen(null);
+                    check(RngMeterTracker.resetFloor("m4") == 1 && master.current == 0
+                            && master.item.equals("Second Master Star"), "Manual reset did not preserve the selection");
                     RngMeterTracker.location("mini-dungeon", "SKYBLOCK", "dungeon", "Catacombs (M7)");
                     check("M7".equals(RngMeterTracker.displayedFloor()), "API location floor was missed");
                     testOptionalLocationPacket();

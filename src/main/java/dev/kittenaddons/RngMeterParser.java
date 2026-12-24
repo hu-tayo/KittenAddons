@@ -42,7 +42,7 @@ final class RngMeterParser {
         if (code != null) return validFloor(code);
         var match = match("floorName", text);
         if (match == null || match.groupCount() < 2 || match.group(2) == null) return null;
-        boolean master = match.group(1) != null || match("masterMode", title) != null;
+        boolean master = match.group(1) != null || match("masterMode", title) != null || match("masterMode", text) != null;
         return numberedFloor(match.group(2), master);
     }
 

@@ -36,6 +36,7 @@ public final class RngSettings {
         result.put("menuTitle", "(?i)RNG Meter");
         result.put("rewardChest", "(?i)\\b(?:wood|gold|diamond|emerald|obsidian|bedrock) chest\\b");
         result.put("claimButton", "(?i)\\b(?:open|claim|unlock)\\b.*\\b(?:chest|reward)\\b");
+        result.put("dropAnnouncement", "(?im)^\\h*(?:\\[[^\\]\\r\\n]+\\]\\h+)?([a-z0-9_]{1,16})\\h+just found an?\\h+([^\\r\\n]+)!\\h*$");
         result.put("profile", "(?i)\\bProfile ID:\\s*([a-f0-9]{8}-?[a-f0-9]{4}-?[a-f0-9]{4}-?[a-f0-9]{4}-?[a-f0-9]{12})\\b");
         result.put("dungeonFloor", "(?i)\\(([FM][1-7])\\)");
         result.put("enteredDungeon", "(?i)\\bentered\\s+(?:(MM|Master Mode)\\s+)?The Catacombs,\\s*Floor\\s+(VII|VI|IV|V|III|II|I)\\b");

@@ -116,6 +116,8 @@ public final class KittenAddonsClient implements ClientModInitializer {
                     .executes(ctx -> { openSettings = true; return 1; })
                     .then(literal("hud").executes(ctx -> { openHudEditor = true; return 1; }))
                     .then(literal("rng").executes(ctx -> RngMeterTracker.printAll(""))
+                        .then(literal("reset").then(argument("floor", StringArgumentType.word())
+                            .executes(ctx -> RngMeterTracker.resetFloor(StringArgumentType.getString(ctx, "floor")))))
                         .then(argument("item", StringArgumentType.greedyString())
                             .executes(ctx -> RngMeterTracker.printAll(StringArgumentType.getString(ctx, "item")))))
                     .then(literal("toggle").executes(ctx -> {

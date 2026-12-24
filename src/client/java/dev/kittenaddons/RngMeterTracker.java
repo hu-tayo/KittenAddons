@@ -164,11 +164,13 @@ public final class RngMeterTracker {
             rewardItems.clear();
             debug("Reward chest title: raw=[{}] stripped=[{}]", screen.getTitle().getString(), title);
         }
+        boolean contentsChanged = false;
         for (var slot : screen.getMenu().slots) {
             if (slot.container == mc.player.getInventory()) continue;
             ItemStack item = slot.getItem();
             if (rewardItems.containsKey(slot.index) && ItemStack.matches(rewardItems.get(slot.index), item)) continue;
             rewardItems.put(slot.index, item.copy());
+            contentsChanged = true;
             debug("Reward slot {} item: {}", slot.index, item.isEmpty() ? "<empty>" : item.getHoverName().getString());
             if (!item.isEmpty()) for (var line : Screen.getTooltipFromItem(mc, item))
                 debug("Reward slot {} tooltip: raw=[{}] stripped=[{}]", slot.index, line.getString(), RngMeterParser.strip(line.getString()));
@@ -188,10 +190,14 @@ public final class RngMeterTracker {
         }
         String floor = parser().floor(title, title);
         if (floor == null) floor = croesus ? croesusFloor : run.floor();
-        var matched = claim.claim(profile(), floor, names);
+        if (contentsChanged) debug("Reward chest candidates: floor={} dungeon={} croesus={} items={}", floor, run.floor(), croesusFloor, names);
+        notifyDrop(claim.claim(profile(), floor, names), "chest");
+    }
+
+    private static void notifyDrop(List<String> matched, String source) {
         if (!matched.isEmpty()) {
             claimDebugUntil = now() + 5000;
-            debug("Reward seen on floors {} using floor={} items={}", matched, floor, names);
+            debug("Selected reward reset on floors {} via {}", matched, source);
             save();
             for (String matchedFloor : matched) {
                 var meter = profile().meter(matchedFloor);
@@ -229,6 +235,8 @@ public final class RngMeterTracker {
             croesusFloor = null;
         }
         if (run.observe(floor, elapsed, source.equals("chat"), now())) {
+            var meter = profile().floors.get(floor);
+            if (meter != null) meter.dropSeen = false;
             debug("Floor set: {} (source: {})", floor, source);
         }
         if (!floor.equals(profile().lastFloor)) {
@@ -394,6 +402,7 @@ public final class RngMeterTracker {
             debug("Run summary floor: {} (source: {})", summary, source);
         }
         debug("Chat (source={}, dungeon floor={}): raw=[{}] stripped=[{}] component={}", source, run.floor(), raw, text, message);
+        if (mc.player != null) notifyDrop(claim.fromChat(profile(), run.floor(), mc.player.getGameProfile().name(), text, parser()), source);
         var score = parser().runScore(text);
         if (score == null) return;
         String floor = run.scoreFloor(now());
@@ -402,8 +411,9 @@ public final class RngMeterTracker {
             return;
         }
         var meter = profile().meter(floor);
-        meter.dropSeen = false;
+        long progress = meter.current;
         meter.record(score.gained());
+        if (meter.dropSeen) meter.current = progress;
         profile().lastFloor = floor;
         save();
         debug("Run parsed: profile={} floor={} score={} rank={} gained={} item={} progress={}/{} runs={}",
@@ -414,6 +424,19 @@ public final class RngMeterTracker {
 
     static String displayedFloor() {
         return run.floor() != null ? run.floor() : settings().dungeonOnly ? null : profile().lastFloor;
+    }
+
+    static int resetFloor(String input) {
+        String floor = RngMeterParser.validFloor(input);
+        var chat = Minecraft.getInstance().gui.hud.getChat();
+        if (floor == null) {
+            chat.addClientSystemMessage(Component.literal("[RNG] Use F1–F7 or M1–M7."));
+            return 0;
+        }
+        profile().meter(floor).current = 0;
+        save();
+        chat.addClientSystemMessage(Component.literal("[RNG] " + floor + " meter reset to 0."));
+        return 1;
     }
 
     static int printAll(String filter) {

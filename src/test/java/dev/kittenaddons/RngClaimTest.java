@@ -5,6 +5,50 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 final class RngClaimTest {
+    private static final String FOUND = "[VIP] whotayo just found a Second Master Star!";
+
+    private static RngMeterData.Profile masterProfile() {
+        var profile = new RngMeterData.Profile();
+        profile.meter("M4").update(new RngMeterParser.MenuValue("M4", "Second Master Star", 10911, 11000));
+        return profile;
+    }
+
+    @Test
+    void ownDropResetsSelectedMeterAndKeepsSelection() {
+        var profile = masterProfile();
+        var parser = new RngMeterParser(new RngSettings());
+        assertEquals(List.of("M4"), new RngClaim().fromChat(profile, null, "whotayo", "§a" + FOUND, parser));
+        assertEquals(0, profile.meter("M4").current);
+        assertEquals("Second Master Star", profile.meter("M4").item);
+    }
+
+    @Test
+    void ignoresTeammatesAndUnselectedItems() {
+        var profile = masterProfile();
+        var parser = new RngMeterParser(new RngSettings());
+        var claim = new RngClaim();
+        assertTrue(claim.fromChat(profile, "M4", "whotayo", FOUND.replace("whotayo", "teammate"), parser).isEmpty());
+        assertTrue(claim.fromChat(profile, "M4", "whotayo", "whotayo just found a First Master Star!", parser).isEmpty());
+        assertEquals(10911, profile.meter("M4").current);
+    }
+
+    @Test
+    void chatAndChestShareDeduplicationInEitherOrder() {
+        var parser = new RngMeterParser(new RngSettings());
+        assertEquals("M4", parser.floor("Catacombs - Floor 4 (Master Mode)", "Obsidian Chest"));
+        for (boolean chatFirst : List.of(true, false)) {
+            var profile = masterProfile();
+            var claim = new RngClaim();
+            var names = List.of("§5Second Master Star ✪");
+            var first = chatFirst ? claim.fromChat(profile, "M4", "whotayo", FOUND, parser) : claim.claim(profile, "M4", names);
+            assertEquals(List.of("M4"), first);
+            profile.meter("M4").current = 30;
+            var second = chatFirst ? claim.claim(profile, "M4", names) : claim.fromChat(profile, "M4", "whotayo", FOUND, parser);
+            assertTrue(second.isEmpty());
+            assertEquals(30, profile.meter("M4").current);
+        }
+    }
+
     @Test
     void claimsMatchingFloorOnceAndResyncs() {
         var profile = new RngMeterData.Profile();
