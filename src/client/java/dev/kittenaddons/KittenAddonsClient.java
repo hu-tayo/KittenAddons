@@ -52,6 +52,7 @@ public final class KittenAddonsClient implements ClientModInitializer {
         RngMeterTracker.load();
         BloodRushTracker.initialize();
         RagnarockTracker.register();
+        CatEarsLayer.register();
         ClientReceiveMessageEvents.GAME.register(RngMeterTracker::receive);
         ClientReceiveMessageEvents.GAME_CANCELED.register(RngMeterTracker::receiveCanceled);
         ClientReceiveMessageEvents.GAME.register(BloodRushTracker::receive);

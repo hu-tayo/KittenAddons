@@ -127,6 +127,26 @@ final class Modules {
         section("Detection");
         add(toggle("Debug logging", "Log incoming chat and action bars for six seconds after each Ragnarock right-click.",
                 () -> rag.debug, v -> rag.debug = v));
+        catEarsOptions(c.catEars);
+    }
+
+    private void catEarsOptions(CatEarsSettings ears) {
+        module("Cat Ears", "Display client-side cat ears on player models", "Cosmetics", () -> ears.enabled, v -> ears.enabled = v);
+        section("Visibility");
+        add(action("Show ears on", "Cycle through yourself, listed players, and everyone including NPCs.",
+                () -> "Show ears on: " + ears.mode.label, screen -> ears.mode = ears.mode.next()));
+        add(toggle("Also humanoid mobs", "Include compatible humanoids when Show ears on is set to Everyone.",
+                () -> ears.humanoids, v -> ears.humanoids = v));
+        add(toggle("Hide on invisible entities", "Hide ears when the entity is invisible.", () -> ears.hideInvisible, v -> ears.hideInvisible = v));
+        add(slider("Max render distance", "Hide ears on entities farther away.", 8, 64, 0, " blocks", () -> ears.distance, v -> ears.distance = v));
+        section("Appearance");
+        add(new Module.Colour(info("Ear colour", "Select an outer ear colour or enter a hex value."),
+                () -> ears.colour, v -> ears.colour = v, CatEarsSettings.PRESETS));
+        add(new Module.Colour(info("Inner ear colour", "Select an inner ear colour or enter a hex value."),
+                () -> ears.innerColour, v -> ears.innerColour = v, CatEarsSettings.PRESETS));
+        add(slider("Size scale", "Scale the ears.", 0.5, 2, 2, "×", () -> ears.scale, v -> ears.scale = v));
+        add(slider("Height offset", "Raise or lower the ears relative to the top of the head.", -0.3, 0.3, 2, " blocks",
+                () -> ears.heightOffset, v -> ears.heightOffset = v));
     }
 
     private void ringOptions() {

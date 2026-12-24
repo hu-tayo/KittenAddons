@@ -13,6 +13,7 @@ import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
@@ -378,8 +379,32 @@ public final class OverlayGameTest implements FabricClientGameTest {
             context.waitForScreen(null);
             testRngIntegration(context);
             testHudCommands(context);
+            testCatEars(context, world);
             testBloodRushIntegration(context, world);
         }
+    }
+
+    private static void testCatEars(ClientGameTestContext context, TestSingleplayerContext world) {
+        world.getServer().runCommand("tp @a 0.5 100 0.5 0 0");
+        context.runOnClient(mc -> {
+            KittenAddonsClient.config.catEars.colour = 0xFF00FF;
+            mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+        });
+        context.waitTicks(5);
+        check(magentaPixels(context.takeScreenshot("cat-ears-third-person")) > 10, "Cat ears missing in third person");
+        context.runOnClient(mc -> mc.options.setCameraType(CameraType.FIRST_PERSON));
+        context.waitTicks(3);
+        check(magentaPixels(context.takeScreenshot("cat-ears-first-person")) == 0, "Cat ears visible in first person");
+        context.runOnClient(mc -> mc.gui.setScreen(new InventoryScreen(mc.player)));
+        context.waitTicks(3);
+        check(magentaPixels(context.takeScreenshot("cat-ears-inventory")) > 10, "Cat ears missing from the inventory preview");
+        context.runOnClient(mc -> KittenAddonsClient.config.catEars.enabled = false);
+        context.waitTicks(3);
+        check(magentaPixels(context.takeScreenshot("cat-ears-disabled")) == 0, "Disabled cat ears still visible");
+        context.runOnClient(mc -> {
+            mc.gui.setScreen(null);
+            KittenAddonsClient.config.catEars = new CatEarsSettings();
+        });
     }
 
     private static void testHudCommands(ClientGameTestContext context) {
@@ -771,6 +796,23 @@ public final class OverlayGameTest implements FabricClientGameTest {
 
     private static void check(boolean condition, String message) {
         if (!condition) throw new AssertionError(message);
+    }
+
+    private static int magentaPixels(Path path) {
+        try {
+            var image = ImageIO.read(path.toFile());
+            int count = 0;
+            for (int y = 0; y < image.getHeight(); y++) {
+                for (int x = 0; x < image.getWidth(); x++) {
+                    int rgb = image.getRGB(x, y);
+                    int r = (rgb >>> 16) & 255, g = (rgb >>> 8) & 255, b = rgb & 255;
+                    if (r > 110 && g < 35 && b > 110) count++;
+                }
+            }
+            return count;
+        } catch (IOException ex) {
+            throw new AssertionError("Could not inspect test screenshot", ex);
+        }
     }
 }
 
