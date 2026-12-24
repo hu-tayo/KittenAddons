@@ -641,18 +641,25 @@ public final class OverlayGameTest implements FabricClientGameTest {
                     testOptionalLocationPacket();
 
                     var dispatcher = net.fabricmc.fabric.api.client.command.v2.ClientCommands.getActiveDispatcher();
+                    var source = (net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource)
+                            connection.getSuggestionsProvider();
                     for (String alias : List.of("kittenaddons", "ka", "hypeoverlay")) {
-                    var node = (com.mojang.brigadier.tree.ArgumentCommandNode<?, ?>) dispatcher.getRoot()
-                            .getChild(alias).getChild("rng").getChild("item");
-                    check(node.getType().parse(new com.mojang.brigadier.StringReader("Second Master Star")).equals("Second Master Star"),
-                            "RNG command rejected an item name containing spaces");
+                        String command = alias + " rng item Second Master Star";
+                        var parsed = dispatcher.parse(command, source);
+                        check(!parsed.getReader().canRead() && parsed.getContext().getCommand() != null
+                                        && parsed.getContext().build(command).getArgument("name", String.class).equals("Second Master Star"),
+                                "RNG command rejected an item name containing spaces for " + alias);
+                        var rng = dispatcher.getRoot().getChild(alias).getChild("rng");
+                        rng.findAmbiguities((parent, child, sibling, inputs) -> {
+                            throw new AssertionError("Ambiguous RNG subcommands for " + alias + ": " + inputs);
+                        });
                     }
                 } finally {
                     RngMeterTracker.resetProfile(profile);
                     RngMeterTracker.clear();
                     field.set(connection, original);
                 }
-            } catch (ReflectiveOperationException | com.mojang.brigadier.exceptions.CommandSyntaxException ex) {
+            } catch (ReflectiveOperationException ex) {
                 throw new AssertionError("RNG integration test failed", ex);
             } finally {
                 board.setDisplayObjective(net.minecraft.world.scores.DisplaySlot.SIDEBAR, previousSidebar);

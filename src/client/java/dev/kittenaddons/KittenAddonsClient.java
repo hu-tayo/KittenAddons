@@ -123,8 +123,8 @@ public final class KittenAddonsClient implements ClientModInitializer {
                     .then(literal("rng").executes(ctx -> RngMeterTracker.printAll(""))
                         .then(literal("reset").then(argument("floor", StringArgumentType.word())
                             .executes(ctx -> RngMeterTracker.resetFloor(StringArgumentType.getString(ctx, "floor")))))
-                        .then(argument("item", StringArgumentType.greedyString())
-                            .executes(ctx -> RngMeterTracker.printAll(StringArgumentType.getString(ctx, "item")))))
+                        .then(literal("item").then(argument("name", StringArgumentType.greedyString())
+                            .executes(ctx -> RngMeterTracker.printAll(StringArgumentType.getString(ctx, "name"))))))
                     .then(literal("toggle").executes(ctx -> {
                         config.enabled = !config.enabled;
                         saveConfig();

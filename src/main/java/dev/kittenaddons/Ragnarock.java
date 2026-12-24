@@ -8,14 +8,8 @@ import java.util.regex.Pattern;
 final class Ragnarock {
     private static final Pattern STRENGTH = Pattern.compile(
             "(?iU)^(?:[❁\\p{Co}]\\s*)?Strength:\\s*\\+?([0-9][0-9,]*(?:\\.[0-9]+)?)(?=\\s|\\(|$)");
-    private static final Pattern PARTY_JOIN = Pattern.compile(
-            "(?:You (?:have )?joined .+['’]s party[!.]|You (?:have )?joined the party[!.]|"
-                    + "(?:\\[[^]]+] )?[A-Za-z0-9_]{1,16} joined the party\\.|Party Leader: .+|"
-                    + "Party Finder > .+ joined the .+ group!.*)");
-    private static final Pattern PARTY_LEAVE = Pattern.compile(
-            "(?:You (?:have )?left the party[!.]|You (?:have been|were) kicked from the party(?: by .+|[!.])|"
-                    + "The party was disbanded.*|.+ has disbanded the party[!.]|"
-                    + "You are not (?:currently )?in a party[!.])");
+    private static final Pattern COUNTDOWN = Pattern.compile("(?iU)\\bCASTING\\s+IN\\s+[123]s\\b");
+    private static final Pattern CASTING = Pattern.compile("(?iU)\\bCASTING\\b(?!\\s+IN\\b)");
 
     private Ragnarock() {}
 
@@ -45,17 +39,48 @@ final class Ragnarock {
                 || line.startsWith("ability is on cooldown") || line.startsWith("ragnarock is on cooldown");
     }
 
-    static boolean inPartyAfter(String message, boolean inParty) {
-        for (String raw : message.lines().toList()) {
-            String line = RngMeterParser.strip(raw);
-            if (PARTY_LEAVE.matcher(line).matches()) inParty = false;
-            else if (PARTY_JOIN.matcher(line).matches()) inParty = true;
+    static String partyCommand(String template, long strength) {
+        String message = template.replace("%STRENGTH%", Long.toString(strength)).strip();
+        return message.isEmpty() ? "" : "pc " + message;
+    }
+
+    static final class CastState {
+        static final long WINDOW = 6_000;
+        private enum Phase { IDLE, WAITING, COUNTDOWN }
+
+        private Phase phase = Phase.IDLE;
+        private long clickedAt;
+
+        void rightClick(long now) {
+            clickedAt = now;
+            phase = Phase.WAITING;
         }
-        return inParty;
+
+        void cancel() { phase = Phase.IDLE; }
+
+        boolean active() { return phase != Phase.IDLE; }
+
+        boolean expired(long now) { return now - clickedAt > WINDOW; }
+
+        boolean actionBar(String message, long now) {
+            if (phase == Phase.IDLE) return false;
+            if (expired(now)) {
+                cancel();
+                return false;
+            }
+            String line = RngMeterParser.strip(message);
+            if (COUNTDOWN.matcher(line).find()) {
+                phase = Phase.COUNTDOWN;
+                return false;
+            }
+            if (phase == Phase.WAITING) return false;
+            cancel();
+            return CASTING.matcher(line).find();
+        }
     }
 
     static final class PartyRateLimit {
-        private static final long INTERVAL = 15_000;
+        private static final long INTERVAL = 20_000;
         private long lastCast;
         private long lastSent;
         private boolean sent;

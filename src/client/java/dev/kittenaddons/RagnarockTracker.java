@@ -4,10 +4,8 @@ import java.util.Locale;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 import net.minecraft.world.item.ItemStack;
 import org.slf4j.Logger;
@@ -15,21 +13,18 @@ import org.slf4j.LoggerFactory;
 
 public final class RagnarockTracker {
     private static final Logger LOGGER = LoggerFactory.getLogger("kittenaddons");
-    private static final long CHANNEL = 3_000;
     private static final long BUFF = 10_000;
-    private static final long COOLDOWN = 20_000;
-    private static final long DEBUG_WINDOW = 5_000;
+    private static final Ragnarock.CastState CHANNEL = new Ragnarock.CastState();
     private static final Ragnarock.PartyRateLimit PARTY_RATE = new Ragnarock.PartyRateLimit();
-    private record Cast(long started, LocalPlayer player, int slot, String lore, Long strength, Identifier sound) {}
+    private record Cast(LocalPlayer player, int slot, String lore, Long strength) {}
+    private record Completion(Cast cast, long time) {}
 
     private static Cast cast;
-    private static long debugStarted = -DEBUG_WINDOW - 1;
-    private static long cooldownUntil;
+    private static Completion pending;
+    private static long debugStarted = -Ragnarock.CastState.WINDOW - 1;
     private static long buffUntil;
     private static long buffStrength;
     private static long nextCast;
-    private static long completionTime;
-    private static boolean inParty;
     private static float health;
 
     private RagnarockTracker() {}
@@ -62,15 +57,14 @@ public final class RagnarockTracker {
     public static void use(Minecraft mc) {
         if (!onHypixel(mc) || mc.player == null || !mc.player.isAlive() || mc.player.isSpectator()
                 || mc.player.isHandsBusy() || mc.gameMode.isDestroying()) return;
+        if (cast != null) cancel("another right-click");
         var stack = mc.player.getMainHandItem();
         if (!isRagnarock(stack)) return;
         long now = Util.getMillis();
         if (settings().debug) {
             debugStarted = now;
-            LOGGER.info("[RagDebug] Ragnarock right-click (channeling={}, cooldown={}ms)", cast != null,
-                    Math.max(0, cooldownUntil - now));
+            LOGGER.info("[RagDebug] Ragnarock right-click");
         }
-        if (cast != null || now < cooldownUntil) return;
 
         String loreLine = null;
         Long gained = null;
@@ -89,15 +83,13 @@ public final class RagnarockTracker {
                 break;
             }
         }
-        String sound = settings().completionSound.trim();
-        cast = new Cast(now, mc.player, mc.player.getInventory().getSelectedSlot(), loreLine, gained,
-                sound.isEmpty() ? null : Identifier.tryParse(sound));
-        completionTime = 0;
+        cast = new Cast(mc.player, mc.player.getInventory().getSelectedSlot(), loreLine, gained);
+        CHANNEL.rightClick(now);
         health = mc.player.getHealth();
     }
 
     private static boolean debugging(long now) {
-        return settings().enabled && settings().debug && now - debugStarted <= DEBUG_WINDOW;
+        return settings().enabled && settings().debug && now - debugStarted <= Ragnarock.CastState.WINDOW;
     }
 
     private static void logChat(Component message, String source) {
@@ -106,14 +98,30 @@ public final class RagnarockTracker {
     }
 
     private static void receiveGame(Component message, boolean overlay) {
-        if (!onHypixel(Minecraft.getInstance())) return;
-        logChat(message, overlay ? "action bar" : "system chat");
-        String line = message.getString();
-        if (!overlay) inParty = Ragnarock.inPartyAfter(line, inParty);
-        if (cast != null && Ragnarock.rejected(line, overlay)) cancel("server rejected the cast");
+        if (overlay) {
+            actionBar(message);
+        } else if (onHypixel(Minecraft.getInstance())) {
+            logChat(message, "system chat");
+            if (cast != null && Ragnarock.rejected(message.getString())) cancel("server rejected the cast");
+        }
     }
 
-    public static void actionBar(Component message) { receiveGame(message, true); }
+    public static void actionBar(Component message) {
+        var mc = Minecraft.getInstance();
+        if (!onHypixel(mc)) return;
+        logChat(message, "action bar");
+        if (!checkChannel(mc)) return;
+        long now = Util.getMillis();
+        String line = message.getString();
+        if (Ragnarock.rejected(line, true)) {
+            cancel("server rejected the cast");
+        } else if (CHANNEL.actionBar(line, now)) {
+            pending = new Completion(cast, now);
+            cast = null;
+        } else if (!CHANNEL.active()) {
+            cancel("action bar interrupted the channel");
+        }
+    }
 
     public static void damage(int entityId) {
         if (settings().enabled && cast != null && cast.player().getId() == entityId) cancel("player took damage");
@@ -125,58 +133,57 @@ public final class RagnarockTracker {
         health = current;
     }
 
-    public static void sound(SoundInstance sound) {
-        var mc = Minecraft.getInstance();
-        if (!mc.isSameThread() || !settings().enabled || mc.player == null) return;
-        long now = Util.getMillis();
-        boolean debug = debugging(now);
-        boolean candidate = cast != null && completionTime == 0 && sound.getIdentifier().equals(cast.sound())
-                && now - cast.started() >= CHANNEL - 250 && now - cast.started() <= DEBUG_WINDOW;
-        if (!debug && !candidate) return;
-        double distance = sound.isRelative() ? 0 : mc.player.distanceToSqr(sound.getX(), sound.getY(), sound.getZ());
-        if (debug && distance <= 32 * 32) {
-            LOGGER.info("[RagDebug] +{}ms sound: {} volume={} pitch={} distance={}", now - debugStarted,
-                    sound.getIdentifier(), sound.getVolume(), sound.getPitch(), Math.sqrt(distance));
+    static void tick(Minecraft mc) {
+        if (!settings().enabled) return;
+        if (pending != null) {
+            Completion completion = pending;
+            pending = null;
+            // Dispatch after packet processing. Minecraft.execute can run inline on the client thread.
+            mc.execute(() -> complete(mc, completion));
         }
-        if (candidate && distance <= 4 * 4) completionTime = now;
+        if (checkChannel(mc) && CHANNEL.expired(Util.getMillis())) cancel("action bar confirmation timed out");
     }
 
-    static void tick(Minecraft mc) {
-        if (!settings().enabled || cast == null) return;
+    private static boolean checkChannel(Minecraft mc) {
+        if (cast == null) return false;
         var player = mc.player;
         if (player != cast.player() || !player.isAlive() || player.getInventory().getSelectedSlot() != cast.slot()
                 || !isRagnarock(player.getMainHandItem())) {
             cancel("player or held weapon changed");
-            return;
+            return false;
         }
         health(player.getHealth());
-        if (cast == null) return;
-        long now = Util.getMillis();
-        if (now - cast.started() < CHANNEL) return;
-        if (cast.sound() == null || completionTime != 0) {
-            complete(mc, completionTime == 0 ? cast.started() + CHANNEL : completionTime, now);
-        } else if (now - cast.started() > DEBUG_WINDOW) {
-            cancel("configured completion sound was not heard");
-        }
+        return cast != null;
     }
 
-    private static void complete(Minecraft mc, long completed, long now) {
-        Cast success = cast;
-        cast = null;
-        cooldownUntil = success.started() + COOLDOWN;
+    private static void complete(Minecraft mc, Completion completion) {
+        Cast success = completion.cast();
+        if (!settings().enabled || mc.player != success.player() || mc.getConnection() != success.player().connection) {
+            LOGGER.info("[RagDebug] party message SKIPPED: module or connection changed");
+            return;
+        }
         if (success.strength() == null) {
             LOGGER.warn("[Ragnarock] Cast completed without a readable Strength lore line");
+            LOGGER.info("[RagDebug] party message SKIPPED: Strength lore was unreadable");
             return;
         }
         buffStrength = success.strength();
-        buffUntil = completed + BUFF;
+        buffUntil = completion.time() + BUFF;
         LOGGER.info("[Ragnarock] Lore: {} | Strength gained: {}", success.lore(), buffStrength);
         if (!settings().chatFormat.isBlank()) {
             mc.gui.hud.getChat().addClientSystemMessage(RngMeterTracker.formatted(format(settings().chatFormat)));
         }
         long castNumber = ++nextCast;
-        if (settings().partyChat && inParty && !settings().partyFormat.isBlank() && PARTY_RATE.trySend(castNumber, now)) {
-            mc.player.connection.sendCommand("pc " + format(settings().partyFormat));
+        String command = Ragnarock.partyCommand(settings().partyFormat, buffStrength);
+        if (!settings().partyChat) {
+            LOGGER.info("[RagDebug] party message SKIPPED: party chat disabled");
+        } else if (command.isEmpty()) {
+            LOGGER.info("[RagDebug] party message SKIPPED: party message is blank");
+        } else if (!PARTY_RATE.trySend(castNumber, Util.getMillis())) {
+            LOGGER.info("[RagDebug] party message SKIPPED: 20-second cooldown");
+        } else {
+            mc.player.connection.sendCommand(command);
+            LOGGER.info("[RagDebug] party message SENT: {}", command.substring(3));
         }
     }
 
@@ -193,12 +200,15 @@ public final class RagnarockTracker {
     private static void cancel(String reason) {
         if (debugging(Util.getMillis())) LOGGER.info("[RagDebug] Channel canceled: {}", reason);
         cast = null;
+        CHANNEL.cancel();
     }
 
     static void clear() {
         cast = null;
-        cooldownUntil = buffUntil = 0;
-        debugStarted = -DEBUG_WINDOW - 1;
-        inParty = false;
+        CHANNEL.cancel();
+        if (pending != null) LOGGER.info("[RagDebug] party message SKIPPED: module disabled or disconnected");
+        pending = null;
+        buffUntil = 0;
+        debugStarted = -Ragnarock.CastState.WINDOW - 1;
     }
 }

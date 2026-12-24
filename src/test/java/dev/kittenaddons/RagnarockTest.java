@@ -27,18 +27,17 @@ class RagnarockTest {
         var limit = new Ragnarock.PartyRateLimit();
         assertTrue(limit.trySend(1, 0));
         assertFalse(limit.trySend(1, 10));
-        assertFalse(limit.trySend(2, 14_999));
-        assertFalse(limit.trySend(1, 15_000));
-        assertTrue(limit.trySend(2, 15_000));
-        assertFalse(limit.trySend(3, 29_999));
-        assertTrue(limit.trySend(3, 30_000));
+        assertFalse(limit.trySend(2, 19_999));
+        assertFalse(limit.trySend(1, 20_000));
+        assertTrue(limit.trySend(2, 20_000));
+        assertFalse(limit.trySend(3, 39_999));
+        assertTrue(limit.trySend(3, 40_000));
     }
 
     @Test
     void ignoresTheBerserkUltimateAndRecognizesServerRejections() {
         String ultimate = "§aRagnarok is ready to use! Press DROP to activate it!";
         assertFalse(Ragnarock.rejected(ultimate));
-        assertFalse(Ragnarock.inPartyAfter(ultimate, false));
         assertFalse(Ragnarock.rejected("Ragnarok is on cooldown!"));
         assertTrue(Ragnarock.rejected("§cYou don't have enough mana to use this ability!"));
         assertTrue(Ragnarock.rejected("§cThis ability is on cooldown for 4s."));
@@ -47,14 +46,53 @@ class RagnarockTest {
     }
 
     @Test
-    void usesPartyMembershipMessagesRatherThanInvitations() {
-        assertTrue(Ragnarock.inPartyAfter("You have joined [MVP+] Player's party!", false));
-        assertTrue(Ragnarock.inPartyAfter("Party Members (2)\nParty Leader: [VIP] Player ●", false));
-        assertTrue(Ragnarock.inPartyAfter("Party Finder > Player joined the dungeon group!", false));
-        assertFalse(Ragnarock.inPartyAfter("You left the party.", true));
-        assertFalse(Ragnarock.inPartyAfter("You are not currently in a party.", true));
-        assertFalse(Ragnarock.inPartyAfter("You have been kicked from the party by [VIP] Player.", true));
-        assertFalse(Ragnarock.inPartyAfter("Player has invited you to join their party!", false));
-        assertFalse(Ragnarock.inPartyAfter("Party > Player: You have joined my party!", false));
+    void actionBarCompletesOnlyOnceAfterTheCountdown() {
+        var cast = new Ragnarock.CastState();
+        cast.rightClick(1_000);
+        assertFalse(cast.actionBar("§a150/150❤", 1_050));
+        assertFalse(cast.actionBar("§eCASTING §6IN §e3s", 1_200));
+        assertFalse(cast.actionBar("§eCASTING IN 2s", 2_300));
+        assertFalse(cast.actionBar("§eCASTING IN 1s", 4_050));
+        assertTrue(cast.actionBar("§a150/150❤   §6CASTING   §b500/500", 4_600));
+        assertFalse(cast.actionBar("CASTING", 4_650));
+    }
+
+    @Test
+    void ignoresActionBarWithoutARecentClickAndCountdown() {
+        var cast = new Ragnarock.CastState();
+        assertFalse(cast.actionBar("CASTING IN 1s", 100));
+        assertFalse(cast.actionBar("CASTING", 1_200));
+        cast.rightClick(2_000);
+        assertFalse(cast.actionBar("CASTING", 2_100));
+        assertFalse(cast.actionBar("CASTING IN 3s", 2_200));
+        assertFalse(cast.actionBar("CASTING", 8_001));
+    }
+
+    @Test
+    void interruptedCountdownCannotComplete() {
+        var cast = new Ragnarock.CastState();
+        cast.rightClick(1_000);
+        assertFalse(cast.actionBar("CASTING IN 3s", 1_200));
+        assertFalse(cast.actionBar("§a150/150❤", 1_400));
+        assertFalse(cast.actionBar("CASTING IN 1s", 3_200));
+        assertFalse(cast.actionBar("CASTING", 4_200));
+    }
+
+    @Test
+    void newClickRequiresItsOwnCountdown() {
+        var cast = new Ragnarock.CastState();
+        cast.rightClick(1_000);
+        assertFalse(cast.actionBar("CASTING IN 1s", 3_000));
+        cast.rightClick(3_100);
+        assertFalse(cast.actionBar("CASTING", 4_000));
+    }
+
+    @Test
+    void buildsPartyCommandWithoutALeadingSlash() {
+        var settings = new RagnarockSettings();
+        assertTrue(settings.partyChat);
+        assertEquals("pc Strength gained: 375", Ragnarock.partyCommand(settings.partyFormat, 375));
+        assertEquals("pc Buff +377 Strength", Ragnarock.partyCommand("Buff +%STRENGTH% Strength", 377));
+        assertEquals("", Ragnarock.partyCommand("   ", 377));
     }
 }

@@ -12,7 +12,6 @@ final class RagnarockSettings {
     boolean debug;
     String chatFormat = CHAT_FORMAT;
     String partyFormat = PARTY_FORMAT;
-    String completionSound = "";
     double x = DEFAULT_X;
     double y = DEFAULT_Y;
     double scale = 1;
@@ -20,7 +19,6 @@ final class RagnarockSettings {
     void sanitize() {
         if (chatFormat == null) chatFormat = CHAT_FORMAT;
         if (partyFormat == null) partyFormat = PARTY_FORMAT;
-        if (completionSound == null) completionSound = "";
         x = Double.isFinite(x) ? Math.clamp(x, 0, 1) : DEFAULT_X;
         y = Double.isFinite(y) ? Math.clamp(y, 0, 1) : DEFAULT_Y;
         scale = Double.isFinite(scale) ? Math.clamp(scale, 0.5, 3) : 1;
