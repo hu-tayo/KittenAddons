@@ -58,6 +58,7 @@ public final class KittenAddonsClient implements ClientModInitializer {
         ClientReceiveMessageEvents.GAME.register(BloodRushTracker::receive);
         ClientReceiveMessageEvents.GAME_CANCELED.register(BloodRushTracker::receive);
         HypixelLocationListener.register();
+        DungeonFloorNotesModule.register();
         var category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("kittenaddons", "controls"));
         settingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.kittenaddons.settings",
                 InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_H, category));

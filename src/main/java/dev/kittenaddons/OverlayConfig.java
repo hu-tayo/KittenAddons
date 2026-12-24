@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class OverlayConfig {
+    DungeonFloorNotes dungeonFloorNotes = new DungeonFloorNotes();
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     public boolean hyperionModuleEnabled = true;
     public boolean fovModuleEnabled = false;
@@ -89,6 +90,8 @@ public final class OverlayConfig {
 
     public void sanitize() {
         var defaults = new OverlayConfig();
+        if (dungeonFloorNotes == null) dungeonFloorNotes = defaults.dungeonFloorNotes;
+        dungeonFloorNotes.sanitize();
         if (clickOutsideButton == null) clickOutsideButton = ClickOutsideButton.LEFT;
         if (clickOutsideExclusions == null) clickOutsideExclusions = defaults.clickOutsideExclusions;
         clickOutsideExclusions.removeIf(value -> value == null);

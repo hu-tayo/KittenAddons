@@ -63,6 +63,7 @@ final class Modules {
         add(toggle("Ignore dynamic FOV", "Keep the field of view fixed during speed and bow changes.", () -> c.ignoreDynamicFov, v -> c.ignoreDynamicFov = v));
         add(slider("Dynamic FOV strength", "Set the strength of speed and bow FOV changes when dynamic FOV is enabled.", 0, 100, 0, "%", () -> c.dynamicFovStrength, v -> c.dynamicFovStrength = (int) v));
         add(keybind("Toggle custom FOV key", () -> KittenAddonsClient.fovKey));
+        floorNotesOptions(c.dungeonFloorNotes);
         module("Hyperion Overlay", "Wither Impact range and mob hit preview", "Dungeons", () -> c.hyperionModuleEnabled, v -> {
             c.hyperionModuleEnabled = v;
             if (!v) { HitPreview.clear(); CastsHud.clear(); }
@@ -155,6 +156,21 @@ final class Modules {
         add(slider("Size scale", "Scale the ears.", 0.5, 2, 2, "×", () -> ears.scale, v -> ears.scale = v));
         add(slider("Height offset", "Raise or lower the ears relative to the top of the head.", -0.3, 0.3, 2, " blocks",
                 () -> ears.heightOffset, v -> ears.heightOffset = v));
+    }
+
+    private void floorNotesOptions(DungeonFloorNotes notes) {
+        module("Dungeon Floor Notes", "Print your own reminder when entering a Catacombs floor", "Dungeons", () -> notes.enabled, v -> {
+            notes.enabled = v;
+            if (!v) DungeonFloorNotesModule.clear();
+        });
+        for (String prefix : List.of("F", "M")) {
+            section(prefix.equals("F") ? "Normal floors" : "Master Mode floors");
+            for (int i = 1; i <= 7; i++) {
+                String floor = prefix + i;
+                add(text(floor + " reminder", "Print this note in local chat when entering " + floor + ".",
+                        () -> notes.notes.getOrDefault(floor, ""), value -> notes.notes.put(floor, value), DungeonFloorNotes.MAX_LENGTH));
+            }
+        }
     }
 
     private void ringOptions() {
