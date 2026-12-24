@@ -104,16 +104,7 @@ public final class BloodRushTracker {
         if (!enabled() || run == null) return null;
         var settings = KittenAddonsClient.config.bloodRush;
         if (settings.hideAfterBlood && run.counter.hidden(now())) return null;
-        var counts = run.counts();
-        if (!run.counter.bloodOpened() && run.route.isEmpty()) {
-            if (run.floor == null) return BloodRushCounter.unknown("waiting for dungeon");
-            if (run.counter.scanIncomplete()) return BloodRushCounter.unknown("scan incomplete");
-            if (!run.counter.foundDoors() && run.complete()) return BloodRushCounter.unknown("no doors found");
-            var display = BloodRushCounter.display(settings, counts);
-            return new BloodRushCounter.Display(display.main(), display.detail() == null
-                    ? "estimate" : display.detail() + " \u00b7 estimate");
-        }
-        return BloodRushCounter.display(settings, counts);
+        return BloodRushCounter.display(settings, run.counts());
     }
 
     static void logRender(BloodRushCounter.Display display) {
@@ -123,7 +114,10 @@ public final class BloodRushTracker {
         run.lastHudLog = now;
         String state = display == null ? "hidden after blood opened" : display.main()
                 + (display.detail() == null ? "" : " | " + display.detail());
-        LOGGER.info("[BloodRushDebug] HUD render: {}", state);
+        String scanState = run.counter.bloodOpened() ? "blood opened"
+                : run.counter.scanIncomplete() ? "scan incomplete"
+                : run.route.isEmpty() ? "estimate" : "route resolved";
+        LOGGER.info("[BloodRushDebug] HUD render: {} (state: {})", state, scanState);
     }
 
     private static long now() { return System.nanoTime() / 1_000_000; }

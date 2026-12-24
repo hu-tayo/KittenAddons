@@ -398,11 +398,11 @@ public final class OverlayGameTest implements FabricClientGameTest {
             KittenAddonsClient.config.rng.enabled = false;
             KittenAddonsClient.config.bloodRush.witherOffset = 0;
             RngMeterTracker.location("mini-blood", "SKYBLOCK", "dungeon", "");
-            check(new BloodRushCounter.Display("Rooms left: ?", "waiting for dungeon").equals(BloodRushTracker.display()),
+            check(new BloodRushCounter.Display("Rooms left: 0", "0 wither · 0 blood").equals(BloodRushTracker.display()),
                     "Dungeon location without a floor should render a waiting HUD");
         });
         sendDungeonMessage(world, "[MVP++] TestPlayer entered The Catacombs, Floor VII!");
-        context.waitFor(mc -> new BloodRushCounter.Display("Rooms left: ?", "no doors found")
+        context.waitFor(mc -> new BloodRushCounter.Display("Rooms left: 0", "0 wither · 0 blood")
                 .equals(BloodRushTracker.display()), 100);
 
         context.runOnClient(mc -> {
@@ -418,7 +418,7 @@ public final class OverlayGameTest implements FabricClientGameTest {
             item.set(DataComponents.MAP_ID, id);
             mc.player.getInventory().setItem(8, item);
         });
-        context.waitFor(mc -> new BloodRushCounter.Display("Rooms left: 1", "1 wither · 0 blood · estimate")
+        context.waitFor(mc -> new BloodRushCounter.Display("Rooms left: 1", "1 wither · 0 blood")
                 .equals(BloodRushTracker.display()), 100);
 
         var firstDoor = new net.minecraft.core.BlockPos(-105, 69, -121);
@@ -459,7 +459,7 @@ public final class OverlayGameTest implements FabricClientGameTest {
         sendDungeonMessage(world, "RegularMessage opened a WITHER door!");
         context.waitFor(mc -> bloodRushMain("Rooms left: 1"), 100);
         sendDungeonMessage(world, "UnexpectedDoor opened a WITHER door!");
-        context.waitFor(mc -> new BloodRushCounter.Display("Rooms left: ?", "scan incomplete")
+        context.waitFor(mc -> new BloodRushCounter.Display("Rooms left: 1", "0 wither · 1 blood")
                 .equals(BloodRushTracker.display()), 100);
         sendDungeonMessage(world, "The BLOOD DOOR has been opened!");
         context.waitFor(mc -> bloodRushMain("Rooms left: 0"), 100);
