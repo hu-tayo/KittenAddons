@@ -34,7 +34,7 @@ public final class KittenAddonsClient implements ClientModInitializer {
     public static OverlayConfig config = new OverlayConfig();
     public static boolean preview;
     private static boolean openSettings;
-    static KeyMapping toggleKey, settingsKey;
+    static KeyMapping toggleKey, settingsKey, fovKey;
 
     @Override
     public void onInitializeClient() {
@@ -57,8 +57,15 @@ public final class KittenAddonsClient implements ClientModInitializer {
                 InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_H, category));
         toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.kittenaddons.toggle",
                 InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+        fovKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.kittenaddons.toggle_fov",
+                InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
         restoreLegacyKeyBindings();
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            while (fovKey.consumeClick()) {
+                config.fovModuleEnabled = !config.fovModuleEnabled;
+                saveConfig();
+                tell("Custom FOV " + (config.fovModuleEnabled ? "enabled" : "disabled"));
+            }
             while (settingsKey.consumeClick()) if (mc.player != null) openSettings = true;
             while (toggleKey.consumeClick()) {
                 config.enabled = !config.enabled;

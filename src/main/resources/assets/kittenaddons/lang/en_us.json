@@ -1,5 +1,6 @@
 {
   "key.category.kittenaddons.controls": "KittenAddons",
+  "key.kittenaddons.toggle_fov": "Toggle custom FOV",
   "key.kittenaddons.settings": "Open KittenAddons settings",
   "key.kittenaddons.toggle": "Toggle radius ring"
 }

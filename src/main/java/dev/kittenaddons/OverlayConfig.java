@@ -14,6 +14,10 @@ import java.util.List;
 public final class OverlayConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     public boolean hyperionModuleEnabled = true;
+    public boolean fovModuleEnabled = false;
+    public int customFov = 130;
+    public boolean ignoreDynamicFov = false;
+    public int dynamicFovStrength = 100;
     public int accentColor = 0x55EEFF;
     public boolean enabled = true;
     public double extraRadius = 0.3;
@@ -68,10 +72,14 @@ public final class OverlayConfig {
         return Integer.parseInt(value.startsWith("#") ? value.substring(1) : value, 16);
     }
 
+    public static int clampFov(int value) { return Math.clamp(value, 30, 170); }
+
     public double radius() { return 6.0 + extraRadius; }
 
     public void sanitize() {
         var defaults = new OverlayConfig();
+        customFov = clampFov(customFov);
+        dynamicFovStrength = Math.clamp(dynamicFovStrength, 0, 100);
         if (rng == null) rng = defaults.rng;
         rng.sanitize();
         accentColor = Math.clamp(accentColor, 0, 0xFFFFFF);

@@ -42,6 +42,12 @@ final class Modules {
 
     private void registerModules() {
         var c = KittenAddonsClient.config;
+        module("FOV Changer", "Customize the world field of view", "General", () -> c.fovModuleEnabled, v -> c.fovModuleEnabled = v);
+        section("Field of view");
+        add(slider("Custom FOV", "Set the world field of view from 30 to 170 degrees.", 30, 170, 0, "", () -> c.customFov, v -> c.customFov = OverlayConfig.clampFov((int) v)));
+        add(toggle("Ignore dynamic FOV", "Keep the field of view fixed during speed and bow changes.", () -> c.ignoreDynamicFov, v -> c.ignoreDynamicFov = v));
+        add(slider("Dynamic FOV strength", "Set the strength of speed and bow FOV changes when dynamic FOV is enabled.", 0, 100, 0, "%", () -> c.dynamicFovStrength, v -> c.dynamicFovStrength = (int) v));
+        add(keybind("Toggle custom FOV key", () -> KittenAddonsClient.fovKey));
         module("Hyperion Overlay", "Wither Impact range and mob hit preview", "Dungeons", () -> c.hyperionModuleEnabled, v -> {
             c.hyperionModuleEnabled = v;
             if (!v) { HitPreview.clear(); CastsHud.clear(); }
