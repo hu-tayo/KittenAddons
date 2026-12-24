@@ -25,11 +25,11 @@ Planned in this order:
 3. **Dungeon Loadout Check** — Compare your current hotbar and worn gear with a saved reference before queuing.
 4. **Dungeon Session Stats** — Compare score consistency across floors during a play session using scored runs.
 
-I checked the published feature lists for [Odin](https://modrinth.com/project/odin), [Devonian](https://github.com/Synnerz/Devonian), [Athen](https://modrinth.com/project/athen), [SkyBlockPv](https://modrinth.com/mod/skyblock-profile-viewer), and [BirdAddon](https://modrinth.com/mod/birdaddon/). I skipped run splits, score alerts, chest profit or chest status overlays, and waypoint reminders because those areas are already covered.
+The overlap check ruled out run splits, score alerts, chest profit and status overlays, and waypoint reminders. Sources include [Odin](https://modrinth.com/project/odin), [Devonian](https://github.com/Synnerz/Devonian), [Athen](https://modrinth.com/project/athen), [SkyBlockPv](https://modrinth.com/mod/skyblock-profile-viewer), and [BirdAddon](https://modrinth.com/mod/birdaddon/).
 
 **Dungeon Drop Streaks (2.5.1).** Athen lists rare-drop alerts, and the other mods list run statistics, chest tools, profile views or M4 helpers. Their public lists did not show tracked runs between selected Catacombs drops by floor. The module uses the RNG Meter's deduplicated score and selected-drop detections, including drops found in a reward chest preview. Counts are stored by profile and floor. They start with observed runs and change when tracking a different selection.
 
-Enable Dungeon Drop Streaks and RNG Meter in `/ka`, then open a floor's RNG Meter with a selected reward. Finish a scored run and check local chat. Use **Show tracked streaks** to see counts after relogging or to compare normal and Master Mode floors. When the RNG tracker detects your selected drop, that floor's streak should reset.
+Enable Dungeon Drop Streaks and RNG Tracker in `/ka`, then open a floor's RNG Meter with a selected reward. Finish a scored run and check local chat. Use **Show tracked streaks** to see counts after relogging or to compare normal and Master Mode floors. When the RNG tracker detects your selected drop, that floor's streak should reset. The build and unit tests passed.
 
 **Dungeon Floor Notes (2.5.2).** Odin has position and phase waypoints, Devonian has route and lobby displays, Athen has carry and party tools, SkyBlockPv shows profiles, and BirdAddon shows M4 waypoints. Their listed features did not include a floor-specific personal reminder triggered by a dungeon entry announcement. Notes use the entry message and ignore repeats for the same floor within ten seconds. A reconnect without an entry announcement does not trigger a note.
 
@@ -45,4 +45,7 @@ Enable Dungeon Session Stats and RNG Tracker in `/ka`. Finish scored runs on one
 
 ## Final verification
 
-Pending.
+- Built `build/libs/kittenaddons-2.5.4.jar` and verified its embedded mod ID `kittenaddons`, version `2.5.4`, client environment and Cat Ears texture.
+- `gradlew.bat build test runClientGameTest` passed. JUnit reported 67 tests with zero failures, errors or skips. The Cat Ears screenshot checks passed in the client game test.
+- The four extra modules default off. Each module has a standalone feature commit and a separate patch-version bump. Git's three-way revert check passed for each feature commit.
+- Work stopped after four extra modules to leave time for the final build, client test and revert checks. The live Hypixel checks above remain open, including damage source attribution, player versus NPC classification and the dungeon workflows.
