@@ -18,7 +18,18 @@ The build, 58 unit tests and client game test passed. The client test checks thi
 
 ## Extra modules
 
-Pending.
+Planned in this order:
+
+1. **Dungeon Drop Streaks** — Count tracked runs between detections of the selected RNG drop per profile and floor.
+2. **Dungeon Floor Notes** — Show a saved personal reminder when entering a specific floor, useful for class or gear reminders.
+3. **Dungeon Loadout Check** — Compare your current hotbar and worn gear with a saved reference before queuing.
+4. **Dungeon Session Stats** — Compare score consistency across floors during a play session using scored runs.
+
+I checked the published feature lists for [Odin](https://modrinth.com/project/odin), [Devonian](https://github.com/Synnerz/Devonian), [Athen](https://modrinth.com/project/athen), [SkyBlockPv](https://modrinth.com/mod/skyblock-profile-viewer), and [BirdAddon](https://modrinth.com/mod/birdaddon/). I skipped run splits, score alerts, chest profit or chest status overlays, and waypoint reminders because those areas are already covered.
+
+**Dungeon Drop Streaks (2.5.1).** Athen lists rare-drop alerts, and the other mods list run statistics, chest tools, profile views or M4 helpers. Their public lists did not show tracked runs between selected Catacombs drops by floor. The module uses the RNG Meter's deduplicated score and selected-drop detections, including drops found in a reward chest preview. Counts are stored by profile and floor. They start with observed runs and change when tracking a different selection.
+
+Enable Dungeon Drop Streaks and RNG Meter in `/ka`, then open a floor's RNG Meter with a selected reward. Finish a scored run and check local chat. Use **Show tracked streaks** to see counts after relogging or to compare normal and Master Mode floors. When the RNG tracker detects your selected drop, that floor's streak should reset.
 
 ## Final verification
 
