@@ -34,6 +34,7 @@ public final class KittenAddonsClient implements ClientModInitializer {
     public static OverlayConfig config = new OverlayConfig();
     public static boolean preview;
     private static boolean openSettings;
+    private static boolean openHudEditor;
     static KeyMapping toggleKey, settingsKey, fovKey;
 
     @Override
@@ -79,6 +80,10 @@ public final class KittenAddonsClient implements ClientModInitializer {
                 openSettings = false;
                 mc.gui.setScreen(new KittenAddonsScreen());
             }
+            if (openHudEditor && mc.player != null) {
+                openHudEditor = false;
+                mc.gui.setScreen(new HitCounterEditor(null));
+            }
             HitPreview.tick(mc);
             CastsHud.tick(mc);
             RngMeterTracker.tick(mc);
@@ -87,6 +92,7 @@ public final class KittenAddonsClient implements ClientModInitializer {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> {
             preview = false;
             openSettings = false;
+            openHudEditor = false;
             HitPreview.clear();
             CastsHud.clear();
             RngMeterTracker.clear();
@@ -108,6 +114,7 @@ public final class KittenAddonsClient implements ClientModInitializer {
             for (String name : new String[]{"kittenaddons", "ka", "hypeoverlay"}) dispatcher.register(
                 literal(name).requires(FabricClientCommandSource::attended)
                     .executes(ctx -> { openSettings = true; return 1; })
+                    .then(literal("hud").executes(ctx -> { openHudEditor = true; return 1; }))
                     .then(literal("rng").executes(ctx -> RngMeterTracker.printAll(""))
                         .then(argument("item", StringArgumentType.greedyString())
                             .executes(ctx -> RngMeterTracker.printAll(StringArgumentType.getString(ctx, "item")))))

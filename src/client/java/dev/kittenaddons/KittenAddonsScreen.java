@@ -383,7 +383,7 @@ public final class KittenAddonsScreen extends Screen {
         roundedRect(graphics, left, top, panelWidth, footer - top + 26, 7, 0xE9171C27);
         roundedRect(graphics, left + 4, top + 4, bodyX - left - 9, footer - top + 18, 5, 0xD91E2634);
         graphics.text(font, title, left + 9, top + 10, accent());
-        graphics.text(font, "v2.0.0", left + 9, top + 23, 0xFF9CA9BE);
+        graphics.text(font, "v2.2.7", left + 9, top + 23, 0xFF9CA9BE);
         graphics.horizontalLine(bodyX, bodyX + bodyWidth - 1, bodyTop - 6, 0xFF343C4C);
         if (visibleRows < rows.size()) {
             int h = footer - bodyTop - 8;

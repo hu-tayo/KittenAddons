@@ -377,7 +377,33 @@ public final class OverlayGameTest implements FabricClientGameTest {
             context.clickScreenButton("Done");
             context.waitForScreen(null);
             testRngIntegration(context);
+            testHudCommands(context);
             testBloodRushIntegration(context, world);
+        }
+    }
+
+    private static void testHudCommands(ClientGameTestContext context) {
+        for (String alias : List.of("kittenaddons", "ka", "hypeoverlay")) {
+            context.runOnClient(mc -> {
+                mc.gui.setScreen(new net.minecraft.client.gui.screens.ChatScreen("", false));
+                try {
+                    var dispatcher = net.fabricmc.fabric.api.client.command.v2.ClientCommands.getActiveDispatcher();
+                    dispatcher.execute(alias + " hud", (net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource)
+                            mc.player.connection.getSuggestionsProvider());
+                } catch (com.mojang.brigadier.exceptions.CommandSyntaxException ex) {
+                    throw new AssertionError("HUD command failed for " + alias, ex);
+                }
+                check(mc.gui.screen() instanceof net.minecraft.client.gui.screens.ChatScreen, "HUD editor opened before chat closed");
+                mc.gui.setScreen(null);
+            });
+            context.waitTicks(2);
+            context.runOnClient(mc -> check(mc.gui.screen() instanceof HitCounterEditor, "HUD editor did not open for " + alias));
+            if (alias.equals("ka")) {
+                context.runOnClient(mc -> mc.gui.screen().keyPressed(new KeyEvent(GLFW.GLFW_KEY_ESCAPE, 0, 0)));
+            } else {
+                context.clickScreenButton("Done");
+            }
+            context.runOnClient(mc -> check(mc.gui.screen() == null, "HUD editor did not return to game for " + alias));
         }
     }
 
