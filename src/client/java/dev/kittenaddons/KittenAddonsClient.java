@@ -51,6 +51,8 @@ public final class KittenAddonsClient implements ClientModInitializer {
         RngMeterTracker.load();
         ClientReceiveMessageEvents.GAME.register(RngMeterTracker::receive);
         ClientReceiveMessageEvents.GAME_CANCELED.register(RngMeterTracker::receiveCanceled);
+        ClientReceiveMessageEvents.GAME.register(BloodRushTracker::receive);
+        ClientReceiveMessageEvents.GAME_CANCELED.register(BloodRushTracker::receive);
         HypixelLocationListener.register();
         var category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("kittenaddons", "controls"));
         settingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.kittenaddons.settings",
@@ -79,6 +81,7 @@ public final class KittenAddonsClient implements ClientModInitializer {
             HitPreview.tick(mc);
             CastsHud.tick(mc);
             RngMeterTracker.tick(mc);
+            BloodRushTracker.tick(mc);
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> {
             preview = false;
@@ -86,6 +89,7 @@ public final class KittenAddonsClient implements ClientModInitializer {
             HitPreview.clear();
             CastsHud.clear();
             RngMeterTracker.clear();
+            BloodRushTracker.clear();
         });
         LevelExtractionEvents.END_EXTRACTION.register(OverlayRenderer::extract);
         LevelRenderEvents.COLLECT_SUBMITS.register(OverlayRenderer::render);
@@ -97,6 +101,8 @@ public final class KittenAddonsClient implements ClientModInitializer {
                 Identifier.fromNamespaceAndPath("kittenaddons", "casts"), CastsHud::extract);
         HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR,
                 Identifier.fromNamespaceAndPath("kittenaddons", "rng_meter"), RngMeterHud::extract);
+        HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR,
+                Identifier.fromNamespaceAndPath("kittenaddons", "blood_rush"), BloodRushHud::extract);
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registry) -> {
             for (String name : new String[]{"kittenaddons", "ka", "hypeoverlay"}) dispatcher.register(
                 literal(name).requires(FabricClientCommandSource::attended)

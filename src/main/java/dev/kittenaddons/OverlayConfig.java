@@ -69,6 +69,7 @@ public final class OverlayConfig {
     public double counterY = 0.5;
     public double counterScale = 1.0;
     public RngSettings rng = new RngSettings();
+    BloodRushSettings bloodRush = new BloodRushSettings();
 
     public int ringColorForCount(int count) {
         return readyRingColor && hitCounter && count >= 0 && count >= readyThreshold ? readyColor : ringColor;
@@ -92,6 +93,8 @@ public final class OverlayConfig {
         dynamicFovStrength = Math.clamp(dynamicFovStrength, 0, 100);
         if (rng == null) rng = defaults.rng;
         rng.sanitize();
+        if (bloodRush == null) bloodRush = defaults.bloodRush;
+        bloodRush.sanitize();
         accentColor = Math.clamp(accentColor, 0, 0xFFFFFF);
         if (allowedMobTypes == null) allowedMobTypes = defaults.allowedMobTypes;
         allowedMobTypes.removeIf(type -> type == null);

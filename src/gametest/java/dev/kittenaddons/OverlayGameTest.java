@@ -6,6 +6,8 @@ import java.nio.file.Path;
 import javax.imageio.ImageIO;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -337,6 +339,18 @@ public final class OverlayGameTest implements FabricClientGameTest {
                         "RNG HUD did not store normalized coordinates");
                 check(editor.mouseScrolled(rngMoved.x(), rngMoved.y(), 0, 2), "RNG HUD did not accept scroll resize");
                 check(config.rng.scale == 1.2, "RNG HUD scale did not update");
+                var blood = BloodRushHud.bounds(mc.font, BloodRushHud.sample(), editor.width, editor.height);
+                var bloodClick = new MouseButtonEvent(blood.x() + 1, blood.y() + 1, button);
+                var bloodMoved = new MouseButtonEvent(editor.width * 0.2 + 1,
+                        editor.height * 0.35 - blood.height() / 2.0 + 1, button);
+                check(editor.mouseClicked(bloodClick, false), "Blood Rush HUD did not accept a drag");
+                check(editor.mouseDragged(bloodMoved, bloodMoved.x() - bloodClick.x(), bloodMoved.y() - bloodClick.y()),
+                        "Blood Rush HUD did not move");
+                check(editor.mouseReleased(bloodMoved), "Blood Rush HUD did not end drag");
+                check(Math.abs(config.bloodRush.x - 0.2) < 1e-6 && Math.abs(config.bloodRush.y - 0.35) < 1e-6,
+                        "Blood Rush HUD did not store normalized coordinates");
+                check(editor.mouseScrolled(bloodMoved.x(), bloodMoved.y(), 0, 2), "Blood Rush HUD did not accept scroll resize");
+                check(config.bloodRush.scale == 1.2, "Blood Rush HUD scale did not update");
             });
             context.waitTicks(2);
             context.takeScreenshot("hyperion-counter-editor-moved");
@@ -350,6 +364,8 @@ public final class OverlayGameTest implements FabricClientGameTest {
                         && config.counterScale == defaults.counterScale, "HUD reset did not restore the counter");
                 check(config.rng.x == defaults.rng.x && config.rng.y == defaults.rng.y
                         && config.rng.scale == defaults.rng.scale, "HUD reset did not restore the RNG meter");
+                check(config.bloodRush.x == defaults.bloodRush.x && config.bloodRush.y == defaults.bloodRush.y
+                        && config.bloodRush.scale == defaults.bloodRush.scale, "HUD reset did not restore Blood Rush");
             });
             context.clickScreenButton("Reset");
             context.clickScreenButton("No");
@@ -361,7 +377,82 @@ public final class OverlayGameTest implements FabricClientGameTest {
             context.clickScreenButton("Done");
             context.waitForScreen(null);
             testRngIntegration(context);
+            testBloodRushIntegration(context, world);
         }
+    }
+
+    private static void testBloodRushIntegration(ClientGameTestContext context, TestSingleplayerContext world) {
+        world.getServer().runCommand("fill -106 99 -106 -104 99 -104 minecraft:stone");
+        world.getServer().runCommand("tp @a -104.5 100 -104.5");
+        world.getConnection().waitForChunksRender();
+        var firstDoor = new net.minecraft.core.BlockPos(-105, 69, -121);
+        var secondDoor = new net.minecraft.core.BlockPos(-89, 69, -105);
+        var thirdDoor = new net.minecraft.core.BlockPos(-105, 69, -89);
+        var bloodDoor = new net.minecraft.core.BlockPos(-89, 69, -73);
+        var coal = net.minecraft.world.level.block.Blocks.COAL_BLOCK;
+        var redTerracotta = net.minecraft.world.level.block.Blocks.DYED_TERRACOTTA.red();
+        var witherBlocks = List.of(firstDoor, firstDoor.above(), secondDoor, thirdDoor);
+        world.getServer().runOnServer(server -> {
+            var level = server.overworld();
+            witherBlocks.forEach(pos -> level.setBlockAndUpdate(pos, coal.defaultBlockState()));
+            level.setBlockAndUpdate(bloodDoor, redTerracotta.defaultBlockState());
+        });
+        context.waitFor(mc -> witherBlocks.stream().allMatch(pos -> mc.level.getBlockState(pos).is(coal))
+                && mc.level.getBlockState(bloodDoor).is(redTerracotta), 100);
+        context.runOnClient(mc -> {
+            var board = mc.level.getScoreboard();
+            var objective = board.addObjective("blood_test", net.minecraft.world.scores.criteria.ObjectiveCriteria.DUMMY,
+                    Component.literal("SKYBLOCK"), net.minecraft.world.scores.criteria.ObjectiveCriteria.RenderType.INTEGER, false, null);
+            board.getOrCreatePlayerScore(net.minecraft.world.scores.ScoreHolder.forNameOnly("Catacombs (F7)"), objective).set(1);
+            board.setDisplayObjective(net.minecraft.world.scores.DisplaySlot.SIDEBAR, objective);
+            try {
+                var field = net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl.class.getDeclaredField("serverData");
+                field.setAccessible(true);
+                field.set(mc.getConnection(), new net.minecraft.client.multiplayer.ServerData("Blood Rush test", "mc.hypixel.net",
+                        net.minecraft.client.multiplayer.ServerData.Type.OTHER));
+            } catch (ReflectiveOperationException ex) {
+                throw new AssertionError("Cannot set up Blood Rush test connection", ex);
+            }
+        });
+        context.waitFor(mc -> bloodRushMain("Rooms left: 4"), 100);
+        String canceled = "[MVP++] CanceledMessage opened a WITHER door!";
+        ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> overlay || !message.getString().equals(canceled));
+        sendDungeonMessage(world, canceled);
+        context.waitFor(mc -> bloodRushMain("Rooms left: 3"), 100);
+        world.getServer().runCommand("fill -105 69 -121 -105 70 -121 minecraft:air");
+        context.waitFor(mc -> mc.level.getBlockState(firstDoor).isAir(), 100);
+        context.waitTick();
+        context.runOnClient(mc -> check(bloodRushMain("Rooms left: 3"), "Chat and matching air update counted twice"));
+        sendDungeonMessage(world, "RegularMessage opened a WITHER door!");
+        context.waitFor(mc -> bloodRushMain("Rooms left: 2"), 100);
+        world.getServer().runCommand("setblock -89 69 -105 minecraft:air");
+        context.waitFor(mc -> mc.level.getBlockState(secondDoor).isAir(), 100);
+        context.waitTick();
+        context.runOnClient(mc -> check(bloodRushMain("Rooms left: 2"), "Normal chat and its air update counted twice"));
+        world.getServer().runCommand("setblock -105 69 -89 minecraft:air");
+        context.waitFor(mc -> bloodRushMain("Rooms left: 1"), 100);
+        sendDungeonMessage(world, "The BLOOD DOOR has been opened!");
+        context.waitFor(mc -> bloodRushMain("Rooms left: 0"), 100);
+        context.waitFor(mc -> BloodRushTracker.display() == null, 150);
+        context.runOnClient(mc -> {
+            var board = mc.level.getScoreboard();
+            var objective = board.getDisplayObjective(net.minecraft.world.scores.DisplaySlot.SIDEBAR);
+            board.removeObjective(objective);
+            BloodRushTracker.tick(mc);
+            KittenAddonsClient.config.bloodRush.hideAfterBlood = false;
+            check(BloodRushTracker.display() == null, "Blood Rush HUD still visible after leaving Catacombs");
+            KittenAddonsClient.config.bloodRush.hideAfterBlood = true;
+        });
+    }
+
+    private static boolean bloodRushMain(String text) {
+        var display = BloodRushTracker.display();
+        return display != null && display.main().equals(text);
+    }
+
+    private static void sendDungeonMessage(TestSingleplayerContext world, String message) {
+        var packet = new net.minecraft.network.protocol.game.ClientboundSystemChatPacket(Component.literal(message), false);
+        world.getServer().runOnServer(server -> server.getPlayerList().getPlayers().forEach(player -> player.connection.send(packet)));
     }
 
     private static void testRngIntegration(ClientGameTestContext context) {

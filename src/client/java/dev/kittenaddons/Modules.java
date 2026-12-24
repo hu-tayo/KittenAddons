@@ -84,6 +84,22 @@ final class Modules {
         section("Patterns");
         c.rng.patterns.forEach((name, value) -> add(text(name, "Regular expression matching stripped Hypixel text.",
                 () -> c.rng.patterns.get(name), v -> { c.rng.patterns.put(name, v); RngMeterTracker.invalidatePatterns(); }, 8192)));
+        var blood = c.bloodRush;
+        module("Blood Rush Counter", "Rooms left before the blood door opens", "Dungeons", () -> blood.enabled, v -> {
+            blood.enabled = v;
+            if (!v) BloodRushTracker.clear();
+        });
+        section("HUD");
+        String templateTip = "Use %LEFT%, %WITHER%, %BLOOD% and & colour codes.";
+        add(text("Main text format", templateTip, () -> blood.mainFormat, v -> blood.mainFormat = v, 1024));
+        add(text("Breakdown line format", templateTip, () -> blood.breakdownFormat, v -> blood.breakdownFormat = v, 1024));
+        add(toggle("Show breakdown line", "Display the wither and blood door counts.", () -> blood.showBreakdown, v -> blood.showBreakdown = v));
+        add(toggle("Hide after blood opens", "Hide the counter three seconds after the blood door opens.",
+                () -> blood.hideAfterBlood, v -> blood.hideAfterBlood = v));
+        pair(colour("Text colour", "Default colour of the main line.", () -> blood.textColor, v -> blood.textColor = v),
+                colour("Accent colour", "Default colour of the breakdown and scan progress.", () -> blood.accentColor, v -> blood.accentColor = v));
+        add(action("Edit Blood Rush HUD", "Move and resize the Blood Rush Counter.",
+                screen -> Minecraft.getInstance().gui.setScreen(new HitCounterEditor(screen))));
     }
 
     private void ringOptions() {
