@@ -8,7 +8,7 @@ The hit preview outlines nearby living mobs that intersect the configured range 
 
 1. Install **Fabric Loader 0.20.1 or newer** for **Minecraft Java Edition 26.2**, using Java 25 or newer.
 2. Install [Fabric API 0.161.2+26.2](https://modrinth.com/mod/fabric-api/versions?g=26.2) or a later Fabric API release explicitly compatible with 26.2.
-3. Put `kittenaddons-2.4.3.jar` and the Fabric API jar in the `mods` folder of that Minecraft installation. Do not install the source ZIP or sources jar.
+3. Put `kittenaddons-2.4.4.jar` and the Fabric API jar in the `mods` folder of that Minecraft installation. Do not install the source ZIP or sources jar.
 4. Launch the Fabric 26.2 profile, join Hypixel SkyBlock, and hold Hyperion in your main hand.
 5. Press **H** or type **`/kittenaddons`** (or **`/ka`**) to open settings. Rebind H under Options → Controls → Key Binds → KittenAddons if another mod uses it.
 
@@ -67,7 +67,7 @@ Use a **JDK 25** with `JAVA_HOME` set appropriately. Dependencies and Gradle dow
 .\gradlew.bat runClientGameTest
 ```
 
-On Linux/macOS, use `chmod +x gradlew` and `./gradlew` instead. The installable jar is `build/libs/kittenaddons-2.4.3.jar`.
+On Linux/macOS, use `chmod +x gradlew` and `./gradlew` instead. The installable jar is `build/libs/kittenaddons-2.4.4.jar`.
 
 The build uses pinned Loom 1.17.21, Gradle 9.5.1, Loader 0.20.1, Fabric API 0.161.2+26.2, and Minecraft 26.2. It uses Fabric extraction/render events, Minecraft's depth-tested translucent quad pipeline for the ring, and vanilla entity outline render states for the hit preview. The counter uses Fabric's HUD element registry.
 
@@ -124,3 +124,7 @@ General → Visual QoL → Auto close menus: independent Auto Close Loadout and 
 ### 2.4.3 additions
 
 Dungeons → Aim Lock (disabled by default). Hold G (rebindable) to acquire a named miniboss near the crosshair or track the ceiling-colour matched real Livid on M5. Release to unlock. The controller only changes view rotation; attacks remain manual. A clear ray to an exposed portion of the target hitbox is preferred, but server beam collision may differ. Automated view rotation may violate Hypixel rules.
+
+### 2.4.4 additions
+
+Aim Lock → M5 Auto Ice Spray: optional automatic Ice Spray against a confirmed real Livid after the opening immunity timer. Put the wand in a hotbar slot and set the return weapon slot (1–9). The feature is disabled by default; optionally require the aim-lock key. Uses the observed negative-ID server ping tick signal documented by Devonian (340 ticks by default, from the opening dialogue; configurable 200–600), a seven-block ability range and a five-second cooldown. Unknown fight start or ambiguous clone identity suppresses casts. Automatic gameplay may violate Hypixel rules.

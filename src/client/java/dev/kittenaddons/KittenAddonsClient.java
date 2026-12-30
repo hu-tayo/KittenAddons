@@ -53,6 +53,8 @@ public final class KittenAddonsClient implements ClientModInitializer {
         BloodRushTracker.initialize();
         RagnarockTracker.register();
         ClientReceiveMessageEvents.GAME.register(CombatTracker::receive);
+        ClientReceiveMessageEvents.GAME.register(LividSprayTracker::receive);
+        ClientReceiveMessageEvents.GAME_CANCELED.register(LividSprayTracker::receive);
         ClientReceiveMessageEvents.GAME.register(SpiritEspTracker::receive);
         ClientReceiveMessageEvents.GAME_CANCELED.register(SpiritEspTracker::receive);
         ClientReceiveMessageEvents.GAME_CANCELED.register(CombatTracker::receive);
@@ -114,6 +116,7 @@ public final class KittenAddonsClient implements ClientModInitializer {
             SpiritEspTracker.clear();
             MenuAutoCloseTracker.clear();
             AimLock.clear();
+            LividSprayTracker.clear();
         });
         LevelExtractionEvents.END_EXTRACTION.register(OverlayRenderer::extract);
         LevelRenderEvents.COLLECT_SUBMITS.register(OverlayRenderer::render);

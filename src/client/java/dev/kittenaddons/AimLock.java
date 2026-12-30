@@ -40,13 +40,16 @@ public final class AimLock {
         stableTicks = 0;
     }
 
-    private static boolean active(Minecraft mc) {
-        return KittenAddonsClient.config.aimLock.enabled && KittenAddonsClient.aimLockKey != null
-                && KittenAddonsClient.aimLockKey.isDown() && CombatTracker.active(mc)
+    private static boolean available(Minecraft mc) {
+        return KittenAddonsClient.config.aimLock.enabled && CombatTracker.active(mc)
                 && mc.gui.screen() == null && mc.getCameraEntity() == mc.player;
     }
 
-    private static String floor(Minecraft mc) {
+    private static boolean active(Minecraft mc) {
+        return available(mc) && KittenAddonsClient.aimLockKey != null && KittenAddonsClient.aimLockKey.isDown();
+    }
+
+    static String floor(Minecraft mc) {
         var board = mc.level.getScoreboard();
         var objective = board.getDisplayObjective(DisplaySlot.SIDEBAR);
         var team = board.getPlayersTeam(mc.player.getScoreboardName());
@@ -107,7 +110,8 @@ public final class AimLock {
             Component custom = body.getCustomName();
             boolean mini = AimLockRules.minibossName(body.getName().getString())
                     || (custom != null && AimLockRules.minibossName(custom.getString()));
-            int color = m5 ? lividColor(name) : -1;
+            int color = m5 ? AimLockRules.lividCloneColor(body.getName().getString()) : -1;
+            if (color < 0 && m5) color = lividColor(name);
             if (color < 0 && m5) color = lividColor(custom);
             if (mini || color >= 0) named.put(body, new Named(body, mini, color));
         }
@@ -143,12 +147,16 @@ public final class AimLock {
     }
 
     static void tick(Minecraft mc) {
-        if (!active(mc)) { clear(); return; }
+        if (!available(mc)) { clear(); return; }
+        boolean holding = active(mc);
+        var settings = KittenAddonsClient.config.aimLock;
+        if (!holding && (!settings.autoIceSpray || settings.sprayRequiresKey || !settings.livid)) { clear(); return; }
         if (world != mc.level) { clear(); world = mc.level; }
         String floor = floor(mc);
         if (floor == null) { clear(); return; }
         var s = KittenAddonsClient.config.aimLock;
         boolean m5 = s.livid && floor.equals("M5");
+        if (!holding && !m5) { clear(); return; }
         int ceiling = -1;
         if (m5 && mc.level.isLoaded(LIVID_CEILING) && !mc.player.hasEffect(MobEffects.BLINDNESS)) {
             var state = mc.level.getBlockState(LIVID_CEILING);
@@ -158,7 +166,7 @@ public final class AimLock {
         else if (stableTicks < 2) stableTicks++;
 
         Vec3 eye = mc.player.getEyePosition();
-        AABB area = new AABB(eye, eye).inflate(s.range + 2);
+        AABB area = new AABB(eye, eye).inflate(m5 ? Math.max(42, s.range + 2) : s.range + 2);
         List<LivingEntity> bodies = mc.level.getEntitiesOfClass(LivingEntity.class, area, e -> liveNpc(mc, e));
         List<Named> named = identify(mc, bodies, area, m5);
         List<Named> livids = named.stream().filter(n -> n.lividColor >= 0).toList();
@@ -172,7 +180,7 @@ public final class AimLock {
                 List<Named> matching = livids.stream().filter(n -> n.lividColor == real).toList();
                 if (matching.size() == 1) { chosen = matching.getFirst().mob; isLivid = true; }
             }
-        } else if (s.miniboss) {
+        } else if (s.miniboss && holding) {
             if (!lividTarget && target != null && named.stream().anyMatch(n -> n.mini && n.mob == target)
                     && target.distanceToSqr(mc.player) <= s.range*s.range) chosen = target;
             if (chosen == null) {
@@ -186,13 +194,15 @@ public final class AimLock {
                 }
             }
         }
-        if (chosen == null || chosen.distanceToSqr(mc.player) > s.range*s.range) {
+        double targetRange = isLivid && s.autoIceSpray ? Math.max(s.range, LividSprayRules.RANGE + 2) : s.range;
+        if (chosen == null || chosen.distanceToSqr(mc.player) > targetRange*targetRange) {
             target = null; offset = null; lividTarget = false; return;
         }
         target = chosen;
         lividTarget = isLivid;
-        offset = aimPoint(mc, chosen, bodies, s.avoidMobs);
-        apply(mc);
+        offset = holding && chosen.distanceToSqr(mc.player) <= s.range*s.range ? aimPoint(mc, chosen, bodies, s.avoidMobs) : null;
+        if (holding) apply(mc);
+        if (isLivid) LividSprayTracker.trySpray(mc, chosen, ceiling, holding);
     }
 
     private static Vec3 aimPoint(Minecraft mc, LivingEntity mob, List<LivingEntity> bodies, boolean avoid) {

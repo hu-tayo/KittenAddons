@@ -10,8 +10,12 @@ final class AimLockRules {
 
     static final class Settings {
         boolean enabled, miniboss = true, livid = true, avoidMobs = true;
-        int range = 18, acquireAngle = 45;
-        void sanitize() { range = Math.clamp(range, 4, 40); acquireAngle = Math.clamp(acquireAngle, 10, 180); }
+        boolean autoIceSpray, sprayRequiresKey;
+        int range = 18, acquireAngle = 45, mainWeaponSlot = 1, immunityTicks = LividSprayRules.DEFAULT_IMMUNITY;
+        void sanitize() {
+            range = Math.clamp(range, 4, 40); acquireAngle = Math.clamp(acquireAngle, 10, 180);
+            mainWeaponSlot = Math.clamp(mainWeaponSlot, 1, 9); immunityTicks = Math.clamp(immunityTicks, 200, 600);
+        }
     }
 
     static String floor(String text) {
@@ -25,6 +29,22 @@ final class AimLockRules {
 
     static boolean lividName(String text) {
         return LIVID.matcher(CombatText.strip(text)).find();
+    }
+
+    // Player-NPC names are a stronger identity signal than floating nametags.
+    static int lividCloneColor(String name) {
+        return switch (CombatText.strip(name).toLowerCase(Locale.ROOT)) {
+            case "vendetta livid" -> 0xFFFFFF;
+            case "crossed livid" -> 0xFF55FF;
+            case "arcade livid" -> 0xFFFF55;
+            case "smile livid" -> 0x55FF55;
+            case "doctor livid" -> 0xAAAAAA;
+            case "purple livid" -> 0xAA00AA;
+            case "scream livid" -> 0x5555FF;
+            case "frog livid" -> 0x00AA00;
+            case "hockey livid" -> 0xFF5555;
+            default -> -1;
+        };
     }
 
     static int ceilingColor(String blockId) {

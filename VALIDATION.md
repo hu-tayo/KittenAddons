@@ -88,3 +88,19 @@ Grounding update: build and runClientGameTest passed. Corrected fixtures verify 
 - No Minecraft launch or live Hypixel dungeon was tested. Nametag-to-body
   associations, ceiling block colours, camera behavior, and mage beam hit
   selection need live verification; aiming cannot override server collisions.
+
+## 2.4.4 development build
+
+- Compiled main and client sources against Minecraft 26.2, Fabric Loader 0.20.1,
+  Fabric API 0.161.2+26.2 and Java 25. All 75 JUnit tests passed.
+- Checked the pinned Minecraft bytecode for useItem, ensureHasSentCarriedItem,
+  setSelectedSlot and handlePing. The Gradle wrapper JAR is still missing;
+  packaged the compiled mod classes and resources directly.
+- Devonian LividInvulnerable.kt at 76dc382d21a4c105f82e72e6707527a16bc3baaa
+  uses 340 observed server ticks from Livid's opening dialogue, and EventBus.kt
+  identifies server ticks via negative-ID common ping packets. KittenAddons
+  independently implements this signal and a configurable 200–600 tick delay.
+  Ice Spray range and cooldown are 7 blocks and 5 seconds (SkyBlock Wiki).
+- Not tested on live Hypixel: actual server ping tick behaviour, clone
+  recognition, immunity expiry, cast success and weapon restoration.
+  No server acceptance or anti-cheat safety is guaranteed.

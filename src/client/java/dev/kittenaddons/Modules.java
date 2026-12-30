@@ -146,6 +146,11 @@ final class Modules {
         add(number("Maximum range", "Maximum target distance in blocks.", 4, 40, () -> aim.range, v -> aim.range = v, true));
         add(number("Miniboss acquisition angle", "Maximum angular distance from your crosshair when acquiring a new miniboss.", 10, 180, () -> aim.acquireAngle, v -> aim.acquireAngle = v, true));
         add(keybind("Hold aim lock", () -> KittenAddonsClient.aimLockKey));
+        section("M5 Auto Ice Spray");
+        add(toggle("Auto Ice Spray", "Automatically spray the confirmed real Livid within 7 blocks after opening immunity; restore weapon slot.", () -> aim.autoIceSpray, v -> aim.autoIceSpray = v));
+        add(toggle("Require aim-lock key", "Only auto spray while holding the Aim Lock key.", () -> aim.sprayRequiresKey, v -> aim.sprayRequiresKey = v));
+        add(number("Main weapon slot", "Hotbar slot to return to after a cast (1–9).", 1, 9, () -> aim.mainWeaponSlot, v -> aim.mainWeaponSlot = v, true));
+        add(number("Opening immunity (server ticks)", "Wait from the opening dialogue; 340 ticks matches Devonian's timer.", 200, 600, () -> aim.immunityTicks, v -> aim.immunityTicks = v, true));
         var gyro = c.gyro;
         module("Gyro Addons", "Estimated Gravity Storm range, mob counter and highlights", "Dungeons", () -> gyro.enabled, v -> { gyro.enabled = v; if (!v) CombatTracker.clearGyro(); });
         section("Range");
