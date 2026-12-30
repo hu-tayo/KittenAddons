@@ -1,6 +1,7 @@
 package dev.kittenaddons.mixin;
 
 import dev.kittenaddons.ClickOutside;
+import dev.kittenaddons.MenuAutoCloseTracker;
 import dev.kittenaddons.KittenAddonsClient;
 import dev.kittenaddons.OverlayConfig;
 import dev.kittenaddons.ServerAddress;
@@ -16,6 +17,8 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.Slot;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.spongepowered.asm.mixin.Mixin;
@@ -69,6 +72,11 @@ public abstract class ClickOutsideMixin extends Screen {
         for (var child : children()) if (kittenAddons$protected(child, event.x(), event.y())) return;
         onClose();
         cir.setReturnValue(true);
+    }
+
+    @Inject(method = "slotClicked", at = @At("HEAD"))
+    private void kittenAddons$slotClicked(Slot slot, int slotId, int button, ContainerInput input, CallbackInfo ci) {
+        MenuAutoCloseTracker.clicked((AbstractContainerScreen<?>) (Object) this, slot, button, input);
     }
 
     private static boolean kittenAddons$protected(GuiEventListener child, double x, double y) {

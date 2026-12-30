@@ -57,6 +57,9 @@ final class Modules {
                 v -> c.clickOutsideExclusions = new ArrayList<>(java.util.Arrays.asList(v.split(",", -1))), 1024));
         add(toggle("Click outside debug logging", "Log container titles and exclusion status to latest.log.",
                 () -> c.clickOutsideDebug, v -> c.clickOutsideDebug = v));
+        section("Auto close menus");
+        add(toggle("Auto Close Loadout", "Close Loadouts after a successful manual switch.", () -> c.autoCloseLoadout, v -> c.autoCloseLoadout = v));
+        add(toggle("Auto Close Wardrobe", "Close Wardrobe after successfully equipping an armor set.", () -> c.autoCloseWardrobe, v -> c.autoCloseWardrobe = v));
         module("FOV Changer", "Customize the world field of view", "General", () -> c.fovModuleEnabled, v -> c.fovModuleEnabled = v);
         section("Field of view");
         add(slider("Custom FOV", "Set the world field of view from 30 to 170 degrees.", 30, 170, 0, "", () -> c.customFov, v -> c.customFov = OverlayConfig.clampFov((int) v)));
@@ -120,6 +123,76 @@ final class Modules {
         section("Detection");
         add(toggle("Debug logging", "Log incoming chat and action bars for six seconds after each Ragnarock right-click.",
                 () -> rag.debug, v -> rag.debug = v));
+        combatOptions();
+
+    }
+
+    private void combatOptions() {
+        var c = KittenAddonsClient.config;
+        var mini = c.miniboss;
+        module("Miniboss Health HUD", "Nearby dungeon miniboss health from server name tags", "Dungeons", () -> mini.enabled, v -> { mini.enabled = v; if (!v) CombatTracker.minis = List.of(); });
+        section("Detection");
+        add(number("Detection distance", "Maximum distance in blocks.", 4, 48, () -> mini.distance, v -> mini.distance = v, true));
+        add(number("Maximum rows", "Limit nearby minibosses displayed.", 1, 8, () -> mini.limit, v -> mini.limit = v, true));
+        add(toggle("Health bars", "Draw a bar only if the server reports maximum HP.", () -> mini.bars, v -> mini.bars = v));
+        add(toggle("Show distance", "Display distance to the health label.", () -> mini.showDistance, v -> mini.showDistance = v));
+        combatHudOptions(mini);
+        var aim = c.aimLock;
+        module("Aim Lock", "Hold a key to follow a miniboss or the identified real M5 Livid", "Dungeons", () -> aim.enabled, v -> { aim.enabled = v; if (!v) AimLock.clear(); });
+        section("Targeting");
+        add(toggle("Miniboss Target Lock", "Acquire the named miniboss nearest your crosshair and keep tracking it.", () -> aim.miniboss, v -> { aim.miniboss = v; AimLock.clear(); }));
+        add(toggle("M5 Livid Aim Lock", "Track the real Livid by matching the current ceiling colour.", () -> aim.livid, v -> { aim.livid = v; AimLock.clear(); }));
+        add(toggle("Avoid intervening mobs", "Prefer exposed points on the target hitbox.", () -> aim.avoidMobs, v -> aim.avoidMobs = v));
+        add(number("Maximum range", "Maximum target distance in blocks.", 4, 40, () -> aim.range, v -> aim.range = v, true));
+        add(number("Miniboss acquisition angle", "Maximum angular distance from your crosshair when acquiring a new miniboss.", 10, 180, () -> aim.acquireAngle, v -> aim.acquireAngle = v, true));
+        add(keybind("Hold aim lock", () -> KittenAddonsClient.aimLockKey));
+        var gyro = c.gyro;
+        module("Gyro Addons", "Estimated Gravity Storm range, mob counter and highlights", "Dungeons", () -> gyro.enabled, v -> { gyro.enabled = v; if (!v) CombatTracker.clearGyro(); });
+        section("Range");
+        add(slider("Effect radius", "Estimated spherical mob range, adjustable in blocks.", 1, 16, 1, "", () -> gyro.radius, v -> gyro.radius = v));
+        add(slider("Target reach", "Maximum block targeting distance to preview.", 4, 40, 0, "", () -> gyro.reach, v -> gyro.reach = v));
+        add(toggle("Range ring", "Draw the estimated range around the aimed block.", () -> gyro.ring, v -> gyro.ring = v));
+        section("Target preview");
+        add(toggle("Mob counter", "Show the number of estimated Gravity Storm targets.", () -> gyro.counter, v -> gyro.counter = v));
+        add(toggle("Target highlighting", "Outline the same mobs counted by the counter.", () -> gyro.highlight, v -> gyro.highlight = v));
+        add(colour("Highlight colour", "Colour of the target boxes.", () -> gyro.highlightColor, v -> gyro.highlightColor = v));
+        add(slider("Highlight width", "Thickness of the target box edges.", .015, .2, 3, "", () -> gyro.highlightWidth, v -> gyro.highlightWidth = v));
+        combatHudOptions(gyro);
+        var esp = c.spiritEsp;
+        module("ESP", "Coloured Spirit Animal boxes in the F4/M4 Thorn fight", "Dungeons", () -> esp.enabled, v -> { esp.enabled = v; if (!v) SpiritEspTracker.clear(); });
+        section("Spirit Animals");
+        add(toggle("Through blocks", "Show the boxes even behind terrain.", () -> esp.throughBlocks, v -> esp.throughBlocks = v));
+        add(number("Detection distance", "Maximum distance in blocks.", 16, 96, () -> esp.distance, v -> esp.distance = v, true));
+        add(slider("Box width", "Thickness of box edges.", .015, .2, 3, "", () -> esp.width, v -> esp.width = v));
+        add(slider("Fill opacity", "Set to zero for outlines only.", 0, 100, 0, "%", () -> esp.opacity * 100, v -> esp.opacity = v / 100));
+        for (var kind : SpiritAnimals.Kind.values()) {
+            add(toggle("Spirit " + kind.label, "Highlight this Spirit Animal.", () -> esp.animals.get(kind), v -> esp.animals.put(kind, v)));
+            add(colour(kind.label + " colour", "Box colour for this Spirit Animal.", () -> esp.colors.get(kind), v -> esp.colors.put(kind, v)));
+        }
+        var cd = c.cooldowns;
+        module("Item Ability Cooldowns", "Track confirmed ability uses and cooldowns from item lore", "Dungeons", () -> cd.enabled, v -> { cd.enabled = v; if (!v) CombatTracker.abilities.clear(); });
+        section("Display");
+        add(toggle("Progress bars", "Show estimated remaining cooldown as a bar.", () -> cd.bars, v -> cd.bars = v));
+        add(toggle("Show ready abilities", "Keep recently used abilities visible briefly after the timer ends.", () -> cd.ready, v -> cd.ready = v));
+        add(number("Maximum rows", "Maximum visible cooldowns.", 1, 20, () -> cd.limit, v -> cd.limit = v, true));
+        combatHudOptions(cd);
+        var orb = c.powerOrb;
+        module("Power Orb Coverage", "Grounded orb range and estimated in-range timer", "Dungeons", () -> orb.enabled, v -> { orb.enabled = v; if (!v) CombatTracker.orbs = List.of(); });
+        section("Coverage");
+        add(toggle("Range ring", "Show the area around detected deployed orbs.", () -> orb.ring, v -> orb.ring = v));
+        add(toggle("Follow terrain", "Sample ground height around the circumference instead of using a flat ring beneath the orb.", () -> orb.terrain, v -> orb.terrain = v));
+        add(slider("Radius", "Coverage estimate in blocks (default 18).", 1, 30, 1, "", () -> orb.radius, v -> orb.radius = v));
+        add(slider("Opacity", "Ring opacity.", 0, 100, 0, "%", () -> orb.opacity * 100, v -> orb.opacity = v / 100));
+        add(slider("Line width", "Ring width in blocks.", .02, .30, 2, "", () -> orb.width, v -> orb.width = v));
+        add(toggle("In-range timer", "Show the strongest detected orb in range; buff receipt is not confirmed.", () -> orb.timer, v -> orb.timer = v));
+        section("HUD");
+        add(action("Edit HUD", "Move and resize combat HUDs.", screen -> Minecraft.getInstance().gui.setScreen(new HitCounterEditor(screen))));
+    }
+
+    private void combatHudOptions(CombatSettings.Hud hud) {
+        section("HUD");
+        add(colour("Text colour", "Change the HUD and matching preview colour.", () -> hud.color, v -> hud.color = v));
+        add(action("Edit HUD", "Move and resize combat HUDs.", screen -> Minecraft.getInstance().gui.setScreen(new HitCounterEditor(screen))));
     }
 
     private void ringOptions() {

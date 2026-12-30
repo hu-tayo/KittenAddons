@@ -17,6 +17,8 @@ public final class OverlayConfig {
     public boolean fovModuleEnabled = false;
     public boolean visualQolModuleEnabled = true;
     public boolean clickOutsideToClose = false;
+    public boolean autoCloseLoadout = false;
+    public boolean autoCloseWardrobe = false;
     public boolean clickOutsideDebug = false;
     public enum ClickOutsideButton { LEFT, RIGHT, BOTH }
     public ClickOutsideButton clickOutsideButton = ClickOutsideButton.LEFT;
@@ -72,6 +74,13 @@ public final class OverlayConfig {
     BloodRushSettings bloodRush = new BloodRushSettings();
     RagnarockSettings ragnarock = new RagnarockSettings();
 
+    AimLockRules.Settings aimLock = new AimLockRules.Settings();
+    CombatSettings.Mini miniboss = new CombatSettings.Mini();
+    CombatSettings.Gyro gyro = new CombatSettings.Gyro();
+    CombatSettings.Cooldowns cooldowns = new CombatSettings.Cooldowns();
+    CombatSettings.Orb powerOrb = new CombatSettings.Orb();
+    SpiritAnimals.Settings spiritEsp = new SpiritAnimals.Settings();
+
     public int ringColorForCount(int count) {
         return readyRingColor && hitCounter && count >= 0 && count >= readyThreshold ? readyColor : ringColor;
     }
@@ -98,6 +107,15 @@ public final class OverlayConfig {
         bloodRush.sanitize();
         if (ragnarock == null) ragnarock = defaults.ragnarock;
         ragnarock.sanitize();
+        if (aimLock == null) aimLock = defaults.aimLock;
+        aimLock.sanitize();
+        if (miniboss == null) miniboss = defaults.miniboss;
+        if (gyro == null) gyro = defaults.gyro;
+        if (cooldowns == null) cooldowns = defaults.cooldowns;
+        if (powerOrb == null) powerOrb = defaults.powerOrb;
+        miniboss.sanitize(); gyro.sanitize(); cooldowns.sanitize(); powerOrb.sanitize();
+        if (spiritEsp == null) spiritEsp = defaults.spiritEsp;
+        spiritEsp.sanitize();
         accentColor = Math.clamp(accentColor, 0, 0xFFFFFF);
         if (allowedMobTypes == null) allowedMobTypes = defaults.allowedMobTypes;
         allowedMobTypes.removeIf(type -> type == null);

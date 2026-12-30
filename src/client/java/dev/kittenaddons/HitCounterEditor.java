@@ -18,6 +18,7 @@ final class HitCounterEditor extends Screen {
     private boolean draggingBloodRush;
     private boolean draggingRagnarock;
     private double grabX, grabY;
+    private CombatSettings.Hud draggingCombat;
 
     HitCounterEditor(Screen parent) {
         super(Component.literal("Edit counters"));
@@ -53,6 +54,14 @@ final class HitCounterEditor extends Screen {
         config.ragnarock.x = defaults.ragnarock.x;
         config.ragnarock.y = defaults.ragnarock.y;
         config.ragnarock.scale = defaults.ragnarock.scale;
+        resetCombat(config.miniboss, defaults.miniboss);
+        resetCombat(config.gyro, defaults.gyro);
+        resetCombat(config.cooldowns, defaults.cooldowns);
+        resetCombat(config.powerOrb, defaults.powerOrb);
+    }
+
+    private static void resetCombat(CombatSettings.Hud hud, CombatSettings.Hud defaults) {
+        hud.x = defaults.x; hud.y = defaults.y; hud.scale = defaults.scale;
     }
 
     @Override
@@ -81,6 +90,11 @@ final class HitCounterEditor extends Screen {
             graphics.outline(rag.x() - 1, rag.y() - 1, rag.width() + 2, rag.height() + 2, 0xFF55EEFF);
             RagnarockHud.draw(graphics, font, RagnarockHud.SAMPLE);
         }
+        for (var panel : CombatHud.panels(true)) {
+            var b = CombatHud.bounds(font, panel, width, height);
+            graphics.outline(b.x() - 1, b.y() - 1, b.width() + 2, b.height() + 2, 0xFF55EEFF);
+            CombatHud.draw(graphics, font, panel);
+        }
     }
 
     private HitCounterHud.Bounds counterBounds() { return HitCounterHud.bounds(font, SAMPLE, width, height); }
@@ -94,6 +108,18 @@ final class HitCounterEditor extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        draggingCombat = null;
+        if (event.button() == 0) {
+            for (var panel : CombatHud.panels(true).reversed()) {
+                var b = CombatHud.bounds(font, panel, width, height);
+                if (b.contains(event.x(), event.y())) {
+                    draggingCombat = panel.settings();
+                    grabX = event.x() - b.x();
+                    grabY = event.y() - b.y() - b.height()/2.0;
+                    return true;
+                }
+            }
+        }
         var bounds = castsBounds();
         draggingRagnarock = RagnarockTracker.settings().enabled && ragnarockBounds().contains(event.x(), event.y());
         draggingBloodRush = bloodRushBounds().contains(event.x(), event.y());
@@ -116,6 +142,11 @@ final class HitCounterEditor extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        if (draggingCombat != null && event.button() == 0) {
+            draggingCombat.x = Math.clamp((event.x() - grabX) / width, 0, 1);
+            draggingCombat.y = Math.clamp((event.y() - grabY) / height, 0, 1);
+            return true;
+        }
         if (dragging && event.button() == 0) {
             var config = KittenAddonsClient.config;
             if (draggingRagnarock) {
@@ -144,6 +175,7 @@ final class HitCounterEditor extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
+        if (draggingCombat != null && event.button() == 0) { draggingCombat = null; return true; }
         if (dragging && event.button() == 0) {
             dragging = false;
             return true;
@@ -153,6 +185,13 @@ final class HitCounterEditor extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+        for (var panel : CombatHud.panels(true).reversed()) {
+            if (CombatHud.bounds(font, panel, width, height).contains(mouseX, mouseY)) {
+                var hud = panel.settings();
+                hud.scale = Math.clamp(Math.round((hud.scale + vertical * .1) * 10) / 10.0, .5, 3);
+                return true;
+            }
+        }
         var rag = RagnarockTracker.settings();
         if (rag.enabled && ragnarockBounds().contains(mouseX, mouseY)) {
             rag.scale = Math.clamp(Math.round((rag.scale + vertical * 0.1) * 10) / 10.0, 0.5, 3);

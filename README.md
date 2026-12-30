@@ -8,7 +8,7 @@ The hit preview outlines nearby living mobs that intersect the configured range 
 
 1. Install **Fabric Loader 0.20.1 or newer** for **Minecraft Java Edition 26.2**, using Java 25 or newer.
 2. Install [Fabric API 0.161.2+26.2](https://modrinth.com/mod/fabric-api/versions?g=26.2) or a later Fabric API release explicitly compatible with 26.2.
-3. Put `kittenaddons-2.3.1.jar` and the Fabric API jar in the `mods` folder of that Minecraft installation. Do not install the source ZIP or sources jar.
+3. Put `kittenaddons-2.4.3.jar` and the Fabric API jar in the `mods` folder of that Minecraft installation. Do not install the source ZIP or sources jar.
 4. Launch the Fabric 26.2 profile, join Hypixel SkyBlock, and hold Hyperion in your main hand.
 5. Press **H** or type **`/kittenaddons`** (or **`/ka`**) to open settings. Rebind H under Options → Controls → Key Binds → KittenAddons if another mod uses it.
 
@@ -67,7 +67,7 @@ Use a **JDK 25** with `JAVA_HOME` set appropriately. Dependencies and Gradle dow
 .\gradlew.bat runClientGameTest
 ```
 
-On Linux/macOS, use `chmod +x gradlew` and `./gradlew` instead. The installable jar is `build/libs/kittenaddons-2.3.1.jar`.
+On Linux/macOS, use `chmod +x gradlew` and `./gradlew` instead. The installable jar is `build/libs/kittenaddons-2.4.3.jar`.
 
 The build uses pinned Loom 1.17.21, Gradle 9.5.1, Loader 0.20.1, Fabric API 0.161.2+26.2, and Minecraft 26.2. It uses Fabric extraction/render events, Minecraft's depth-tested translucent quad pipeline for the ring, and vanilla entity outline render states for the hit preview. The counter uses Fabric's HUD element registry.
 
@@ -83,3 +83,44 @@ Unit tests cover configuration limits, corrupt files, persistence, closed ring g
 
 Independent project; not affiliated with Mojang, Microsoft, Hypixel, or FabricMC.
 
+
+## Combat modules (2.4.1)
+
+Enable the four new modules under Dungeons in the settings GUI. They are off by default
+and use the shared HUD editor (`/ka hud`). All are passive and limited to Hypixel.
+- **Miniboss Health HUD:** reads nearby named entities with a SkyBlock heart health label;
+  shows numeric HP and distance, and a bar only when maximum HP is actually provided.
+- **Gyro Addons:** estimates Gravity Storm targets around the block under the
+  crosshair using a configurable spherical hitbox check (default radius 8, reach 25).
+  Ignores invisible mobs, players and armor stands.
+- **Item Ability Cooldowns:** reads ability names and durations from the currently held
+  item's lore; tracks matching personal server mana-spend action bars or use messages.
+  It does not predict successful casts from clicks or track passive cooldowns whose
+  start is not exposed via a supported confirmation. Ability durations are estimated.
+- **Power Orb Coverage:** reads active Radiant, Mana Flux, Overflux and Plasmaflux
+  named timer entities. Draws an adjustable depth-tested circle grounded to the block
+  surface (18 blocks by default); optionally follows terrain. The HUD shows the
+  strongest detected orb in estimated range and its observed countdown. It cannot
+  confirm the server's per-player buff selection, so the HUD says "in range".
+
+Detection depends on client-visible server data. The modules need live Hypixel
+validation against actual nametag and chat formats, and the Gyro range may need calibration.
+
+### 2.4.1 additions
+
+- Gyro Addons shares one estimated target set between its mob count and
+  depth-tested target highlights. Toggle counter, ring and boxes independently.
+- ESP: independently configurable Spirit Bull, Wolf, Sheep, Rabbit, Chicken
+  and Bat boxes during F4/M4 Thorn. The module is disabled by default; its
+  through-block mode is optional and enabled by default. It detects the floor
+  from the scoreboard and Thorn from boss chat or matched spirit animal labels.
+  No input is automated. Live server testing is still needed, especially for
+  the exact boss and entity detection formats.
+
+### 2.4.2 additions
+
+General → Visual QoL → Auto close menus: independent Auto Close Loadout and Auto Close Wardrobe settings. Both are off by default. A manual left-click on a selectable slot arms the feature; the same slot must be reported equipped by the server before the screen closes. Editing or unrecognized menus remain open.
+
+### 2.4.3 additions
+
+Dungeons → Aim Lock (disabled by default). Hold G (rebindable) to acquire a named miniboss near the crosshair or track the ceiling-colour matched real Livid on M5. Release to unlock. The controller only changes view rotation; attacks remain manual. A clear ray to an exposed portion of the target hitbox is preferred, but server beam collision may differ. Automated view rotation may violate Hypixel rules.

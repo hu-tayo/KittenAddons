@@ -35,7 +35,7 @@ public final class KittenAddonsClient implements ClientModInitializer {
     public static boolean preview;
     private static boolean openSettings;
     private static boolean openHudEditor;
-    static KeyMapping toggleKey, settingsKey, fovKey;
+    static KeyMapping toggleKey, settingsKey, fovKey, aimLockKey;
 
     @Override
     public void onInitializeClient() {
@@ -52,6 +52,10 @@ public final class KittenAddonsClient implements ClientModInitializer {
         RngMeterTracker.load();
         BloodRushTracker.initialize();
         RagnarockTracker.register();
+        ClientReceiveMessageEvents.GAME.register(CombatTracker::receive);
+        ClientReceiveMessageEvents.GAME.register(SpiritEspTracker::receive);
+        ClientReceiveMessageEvents.GAME_CANCELED.register(SpiritEspTracker::receive);
+        ClientReceiveMessageEvents.GAME_CANCELED.register(CombatTracker::receive);
         ClientReceiveMessageEvents.GAME.register(RngMeterTracker::receive);
         ClientReceiveMessageEvents.GAME_CANCELED.register(RngMeterTracker::receiveCanceled);
         ClientReceiveMessageEvents.GAME.register(BloodRushTracker::receive);
@@ -64,7 +68,10 @@ public final class KittenAddonsClient implements ClientModInitializer {
                 InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
         fovKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.kittenaddons.toggle_fov",
                 InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, category));
+        aimLockKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.kittenaddons.aim_lock",
+                InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, category));
         restoreLegacyKeyBindings();
+        ClientTickEvents.START_CLIENT_TICK.register(AimLock::tick);
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             while (fovKey.consumeClick()) {
                 config.fovModuleEnabled = !config.fovModuleEnabled;
@@ -90,6 +97,9 @@ public final class KittenAddonsClient implements ClientModInitializer {
             RngMeterTracker.tick(mc);
             BloodRushTracker.tick(mc);
             RagnarockTracker.tick(mc);
+            CombatTracker.tick(mc);
+            SpiritEspTracker.tick(mc);
+            MenuAutoCloseTracker.tick(mc);
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> {
             preview = false;
@@ -100,9 +110,19 @@ public final class KittenAddonsClient implements ClientModInitializer {
             RngMeterTracker.clear();
             BloodRushTracker.clear();
             RagnarockTracker.clear();
+            CombatTracker.clear();
+            SpiritEspTracker.clear();
+            MenuAutoCloseTracker.clear();
+            AimLock.clear();
         });
         LevelExtractionEvents.END_EXTRACTION.register(OverlayRenderer::extract);
         LevelRenderEvents.COLLECT_SUBMITS.register(OverlayRenderer::render);
+        LevelExtractionEvents.END_EXTRACTION.register(CombatRings::extract);
+        LevelRenderEvents.COLLECT_SUBMITS.register(CombatRings::render);
+        LevelExtractionEvents.END_EXTRACTION.register(CombatBoxes::extract);
+        LevelRenderEvents.COLLECT_SUBMITS.register(CombatBoxes::render);
+        HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR,
+                Identifier.fromNamespaceAndPath("kittenaddons", "combat"), CombatHud::extract);
         HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR,
                 Identifier.fromNamespaceAndPath("kittenaddons", "hit_counter"), HitCounterHud::extract);
         HudElementRegistry.attachElementAfter(VanillaHudElements.CROSSHAIR,

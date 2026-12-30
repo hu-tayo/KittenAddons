@@ -36,3 +36,55 @@ These checks provide concrete build and rendering evidence; they are not a guara
 
 Grounding update: build and runClientGameTest passed. Corrected fixtures verify floor height 100, raised surface 103 from feet at 104, lower surface 97 through an open column, and isolation from adjacent raised blocks. Ring rendering with grounding disabled and settings rendering also passed. Grounding keeps one horizontal plane under the player, with a seven-block downward limit.
 
+
+## 2.4.0 development build
+
+- Compiled all main and client Java sources using Corretto JDK 25 against the
+  Minecraft 26.2 client, Fabric Loader 0.20.1 and Fabric API 0.161.2+26.2.
+- For the compile classpath only, applied Fabric API's published class tweakers
+  to the three vanilla render classes needed by the existing render code.
+  No Minecraft or Fabric classes are included in the distributable.
+- Ran all 56 JUnit tests using JUnit Platform Console 1.12.2: 56 passed.
+- Standard Gradle/Loom build was attempted but Loom's Unix-domain socket probe
+  failed with Operation not permitted. Packaged the successfully compiled mod
+  classes and resources directly with JDK 25's jar tool (unobfuscated names).
+- Did not launch Minecraft or test on Hypixel in this environment. The new
+  modules' server-label parsing, buff inference and targeting estimates need
+  live validation. Cooldowns without supported server confirmation are not
+  tracked. Orb range is an estimate, not proof that the server selected the player.
+
+## 2.4.1 development build
+
+- Recompiled all main and client Java sources against the same pinned 26.2
+  Minecraft and Fabric dependencies with JDK 25, using Fabric's compile-time
+  class tweakers for the three vanilla renderer classes.
+- JUnit: 60 tests passed (including four Spirit Animals tests).
+- The checkout lacks gradle/wrapper/gradle-wrapper.jar, so the wrapper could not
+  start. Packaged the compiled classes/resources directly as in 2.4.0.
+- No live Minecraft launch or F4/M4 fight was tested. Through-block rendering
+  uses the project's existing no-depth box pipeline. Gyro outlines use the
+  depth-tested pipeline and the exact UUID set used by the counter.
+
+## 2.4.2 development build
+
+- Compiled all main and client sources with the same Java 25 / Minecraft 26.2 /
+  Fabric classpath as 2.4.1.
+- All 64 JUnit tests passed, including four new menu title, click intent and
+  equipped-status parser tests.
+- Gradle wrapper could not start because gradle/wrapper/gradle-wrapper.jar is
+  missing; packaged classes and resources directly as before.
+- No live Hypixel session or Minecraft launch was performed. Menu wording and
+  server slot changes need live verification. Unknown or reopened menus remain
+  open; the tracker does not send automatic selection clicks.
+
+## 2.4.3 development build
+
+- Compiled all main and client sources with the same Java 25 / Minecraft 26.2 /
+  Fabric classpath as 2.4.2.
+- All 69 JUnit tests passed, including five new aim-lock rule tests.
+- Verified the 26.2 MouseHandler.turnPlayer(double) injection target against
+  the pinned Minecraft client class. The wrapper still lacks its JAR, so
+  packaged the compiled classes and resources directly.
+- No Minecraft launch or live Hypixel dungeon was tested. Nametag-to-body
+  associations, ceiling block colours, camera behavior, and mage beam hit
+  selection need live verification; aiming cannot override server collisions.

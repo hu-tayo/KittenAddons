@@ -19,7 +19,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 
 final class HitBoxRenderer {
     private static final RenderStateDataKey<State> BOXES = RenderStateDataKey.create(() -> "Hyperion hit boxes");
-    private static final RenderType TYPE = RenderType.create("kittenaddons_hit_boxes", RenderSetup.builder(
+    static final RenderType TYPE = RenderType.create("kittenaddons_hit_boxes", RenderSetup.builder(
             RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
                     .withLocation(Identifier.fromNamespaceAndPath("kittenaddons", "pipeline/hit_boxes"))
                     .withDepthStencilState(Optional.empty()).build()).createRenderSetup());
@@ -60,7 +60,7 @@ final class HitBoxRenderer {
         }
     }
 
-    private static void edges(PoseStack.Pose pose, VertexConsumer out, AABB b, double thickness, int color) {
+    static void edges(PoseStack.Pose pose, VertexConsumer out, AABB b, double thickness, int color) {
         double h = thickness / 2;
         for (double y : new double[]{b.minY, b.maxY}) for (double z : new double[]{b.minZ, b.maxZ})
             box(pose, out, new AABB(b.minX, y-h, z-h, b.maxX, y+h, z+h), color);
@@ -70,7 +70,7 @@ final class HitBoxRenderer {
             box(pose, out, new AABB(x-h, y-h, b.minZ, x+h, y+h, b.maxZ), color);
     }
 
-    private static void box(PoseStack.Pose pose, VertexConsumer out, AABB b, int color) {
+    static void box(PoseStack.Pose pose, VertexConsumer out, AABB b, int color) {
         float x = (float)b.minX, X = (float)b.maxX, y = (float)b.minY, Y = (float)b.maxY, z = (float)b.minZ, Z = (float)b.maxZ;
         quad(pose,out,color,x,y,z, X,y,z, X,Y,z, x,Y,z);
         quad(pose,out,color,X,y,Z, x,y,Z, x,Y,Z, X,Y,Z);
