@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class OverlayConfig {
+    DungeonFloorNotes dungeonFloorNotes = new DungeonFloorNotes();
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     public boolean hyperionModuleEnabled = true;
     public boolean fovModuleEnabled = false;
@@ -35,6 +36,7 @@ public final class OverlayConfig {
     public boolean hypixelOnly = true;
     public boolean ignoreInvisibleMobs = true;
     public boolean groundToBlocks = true;
+    boolean dungeonSessionStats;
     public boolean hitOutlines = true;
     public boolean hitCounter = true;
     public boolean readyRingColor = true;
@@ -70,9 +72,12 @@ public final class OverlayConfig {
     public double counterX = 0.54;
     public double counterY = 0.5;
     public double counterScale = 1.0;
+    DungeonLoadout dungeonLoadout = new DungeonLoadout();
     public RngSettings rng = new RngSettings();
     BloodRushSettings bloodRush = new BloodRushSettings();
     RagnarockSettings ragnarock = new RagnarockSettings();
+    CatEarsSettings catEars = new CatEarsSettings();
+    DungeonDropStreaks dungeonDropStreaks = new DungeonDropStreaks();
 
     AimLockRules.Settings aimLock = new AimLockRules.Settings();
     CombatSettings.Mini miniboss = new CombatSettings.Mini();
@@ -96,10 +101,14 @@ public final class OverlayConfig {
 
     public void sanitize() {
         var defaults = new OverlayConfig();
+        if (dungeonFloorNotes == null) dungeonFloorNotes = defaults.dungeonFloorNotes;
+        dungeonFloorNotes.sanitize();
         if (clickOutsideButton == null) clickOutsideButton = ClickOutsideButton.LEFT;
         if (clickOutsideExclusions == null) clickOutsideExclusions = defaults.clickOutsideExclusions;
         clickOutsideExclusions.removeIf(value -> value == null);
         customFov = clampFov(customFov);
+        if (dungeonLoadout == null) dungeonLoadout = defaults.dungeonLoadout;
+        dungeonLoadout.sanitize();
         dynamicFovStrength = Math.clamp(dynamicFovStrength, 0, 100);
         if (rng == null) rng = defaults.rng;
         rng.sanitize();
@@ -116,6 +125,10 @@ public final class OverlayConfig {
         miniboss.sanitize(); gyro.sanitize(); cooldowns.sanitize(); powerOrb.sanitize();
         if (spiritEsp == null) spiritEsp = defaults.spiritEsp;
         spiritEsp.sanitize();
+        if (catEars == null) catEars = defaults.catEars;
+        catEars.sanitize();
+        if (dungeonDropStreaks == null) dungeonDropStreaks = defaults.dungeonDropStreaks;
+        dungeonDropStreaks.sanitize();
         accentColor = Math.clamp(accentColor, 0, 0xFFFFFF);
         if (allowedMobTypes == null) allowedMobTypes = defaults.allowedMobTypes;
         allowedMobTypes.removeIf(type -> type == null);

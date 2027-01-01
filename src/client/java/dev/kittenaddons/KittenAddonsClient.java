@@ -58,11 +58,13 @@ public final class KittenAddonsClient implements ClientModInitializer {
         ClientReceiveMessageEvents.GAME.register(SpiritEspTracker::receive);
         ClientReceiveMessageEvents.GAME_CANCELED.register(SpiritEspTracker::receive);
         ClientReceiveMessageEvents.GAME_CANCELED.register(CombatTracker::receive);
+        CatEarsLayer.register();
         ClientReceiveMessageEvents.GAME.register(RngMeterTracker::receive);
         ClientReceiveMessageEvents.GAME_CANCELED.register(RngMeterTracker::receiveCanceled);
         ClientReceiveMessageEvents.GAME.register(BloodRushTracker::receive);
         ClientReceiveMessageEvents.GAME_CANCELED.register(BloodRushTracker::receive);
         HypixelLocationListener.register();
+        DungeonFloorNotesModule.register();
         var category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("kittenaddons", "controls"));
         settingsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.kittenaddons.settings",
                 InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_H, category));
@@ -143,6 +145,9 @@ public final class KittenAddonsClient implements ClientModInitializer {
                 literal(name).requires(FabricClientCommandSource::attended)
                     .executes(ctx -> { openSettings = true; return 1; })
                     .then(literal("hud").executes(ctx -> { openHudEditor = true; return 1; }))
+                    .then(literal("loadout").requires(source -> config.dungeonLoadout.enabled)
+                        .executes(ctx -> DungeonLoadoutModule.check())
+                        .then(literal("save").executes(ctx -> DungeonLoadoutModule.save())))
                     .then(literal("rng").executes(ctx -> RngMeterTracker.printAll(""))
                         .then(literal("reset").then(argument("floor", StringArgumentType.word())
                             .executes(ctx -> RngMeterTracker.resetFloor(StringArgumentType.getString(ctx, "floor")))))

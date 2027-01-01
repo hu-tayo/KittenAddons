@@ -66,6 +66,7 @@ final class Modules {
         add(toggle("Ignore dynamic FOV", "Keep the field of view fixed during speed and bow changes.", () -> c.ignoreDynamicFov, v -> c.ignoreDynamicFov = v));
         add(slider("Dynamic FOV strength", "Set the strength of speed and bow FOV changes when dynamic FOV is enabled.", 0, 100, 0, "%", () -> c.dynamicFovStrength, v -> c.dynamicFovStrength = (int) v));
         add(keybind("Toggle custom FOV key", () -> KittenAddonsClient.fovKey));
+        floorNotesOptions(c.dungeonFloorNotes);
         module("Hyperion Overlay", "Wither Impact range and mob hit preview", "Dungeons", () -> c.hyperionModuleEnabled, v -> {
             c.hyperionModuleEnabled = v;
             if (!v) { HitPreview.clear(); CastsHud.clear(); }
@@ -75,6 +76,13 @@ final class Modules {
         section("Casts"); castsOptions();
         section("Colours"); colourOptions();
         section("HUD"); hudOptions();
+        module("Dungeon Loadout Check", "Compare equipped items with your saved dungeon loadout", "Dungeons",
+                () -> c.dungeonLoadout.enabled, v -> c.dungeonLoadout.enabled = v);
+        section("Reference");
+        add(action("Save current loadout", "Replace the reference for this profile with your occupied hotbar and armor slots.",
+                screen -> { if (DungeonLoadoutModule.save() > 0) screen.onClose(); }));
+        add(action("Check current loadout", "Compare the current items in your saved slots and report differences in local chat.",
+                screen -> { if (c.dungeonLoadout.enabled) { DungeonLoadoutModule.check(); screen.onClose(); } }));
         module("RNG Tracker", "Dungeon RNG meter progress and alerts", "Dungeons", () -> c.rng.enabled, v -> {
             c.rng.enabled = v;
             if (!v) RngMeterTracker.disable();
@@ -107,6 +115,16 @@ final class Modules {
                 colour("Accent colour", "Default colour of the breakdown and scan progress.", () -> blood.accentColor, v -> blood.accentColor = v));
         add(action("Edit Blood Rush HUD", "Move and resize the Blood Rush Counter.",
                 screen -> Minecraft.getInstance().gui.setScreen(new HitCounterEditor(screen))));
+        module("Dungeon Session Stats", "Compare scores and S+ rates by floor for this client session", "Dungeons",
+                () -> c.dungeonSessionStats, v -> {
+                    c.dungeonSessionStats = v;
+                    if (!v) DungeonSessionStatsModule.clear();
+                });
+        section("Session");
+        add(action("Show session stats", "Print scored run totals and score ranges in chat. Requires RNG Tracker.",
+                screen -> { if (c.dungeonSessionStats) { DungeonSessionStatsModule.show(); screen.onClose(); } }));
+        add(action("Clear session stats", "Clear the current profile's session totals.",
+                screen -> { if (c.dungeonSessionStats) { DungeonSessionStatsModule.clearProfile(); screen.onClose(); } }));
         var rag = c.ragnarock;
         module("Ragnarock", "Track the Ragnarock weapon’s Strength buff", "Dungeons", () -> rag.enabled, v -> {
             rag.enabled = v;
@@ -116,6 +134,13 @@ final class Modules {
         add(text("Local chat format", "Use %STRENGTH% and & colour codes.", () -> rag.chatFormat, v -> rag.chatFormat = v, 1024));
         add(toggle("Party chat", "Announce the Strength gain with /pc, at most once every 20 seconds.", () -> rag.partyChat, v -> rag.partyChat = v));
         add(text("Party chat format", "Use %STRENGTH%. Enter the message without /pc.", () -> rag.partyFormat, v -> rag.partyFormat = v, 256));
+        section("Window damage");
+        add(toggle("Show Rag window damage", "Report nearby damage during the ten-second buff in local chat.",
+                () -> rag.windowDamage, v -> rag.windowDamage = v));
+        add(toggle("Announce Rag window to party", "Also announce the window result in party chat.",
+                () -> rag.windowParty, v -> rag.windowParty = v));
+        add(slider("Detection radius", "Maximum distance to nearby damage numbers.", 10, 60, 0, " blocks",
+                () -> rag.windowRadius, v -> rag.windowRadius = v));
         section("HUD");
         add(toggle("Buff timer", "Show the remaining duration of the Strength buff.", () -> rag.hud, v -> rag.hud = v));
         add(action("Edit HUD", "Move and resize the Ragnarock timer.",
@@ -124,8 +149,17 @@ final class Modules {
         add(toggle("Debug logging", "Log incoming chat and action bars for six seconds after each Ragnarock right-click.",
                 () -> rag.debug, v -> rag.debug = v));
         combatOptions();
-
+        catEarsOptions(c.catEars);
+        var streaks = c.dungeonDropStreaks;
+        module("Dungeon Drop Streaks", "Count tracked runs between selected RNG drops by floor", "Dungeons",
+                () -> streaks.enabled, v -> streaks.enabled = v);
+        section("Tracking");
+        add(toggle("Show after each run", "Report the streak in local chat. Requires the RNG Meter module.",
+                () -> streaks.afterRun, v -> streaks.afterRun = v));
+        add(action("Show tracked streaks", "Print streaks for selected rewards on this profile in local chat.",
+                screen -> { DungeonDropStreakModule.show(); if (streaks.enabled) screen.onClose(); }));
     }
+
 
     private void combatOptions() {
         var c = KittenAddonsClient.config;
@@ -198,6 +232,40 @@ final class Modules {
         section("HUD");
         add(colour("Text colour", "Change the HUD and matching preview colour.", () -> hud.color, v -> hud.color = v));
         add(action("Edit HUD", "Move and resize combat HUDs.", screen -> Minecraft.getInstance().gui.setScreen(new HitCounterEditor(screen))));
+    }
+
+    private void catEarsOptions(CatEarsSettings ears) {
+        module("Cat Ears", "Display client-side cat ears on player models", "Cosmetics", () -> ears.enabled, v -> ears.enabled = v);
+        section("Visibility");
+        add(action("Show ears on", "Cycle through yourself, listed players, and everyone including NPCs.",
+                () -> "Show ears on: " + ears.mode.label, screen -> ears.mode = ears.mode.next()));
+        add(toggle("Also humanoid mobs", "Include compatible humanoids when Show ears on is set to Everyone.",
+                () -> ears.humanoids, v -> ears.humanoids = v));
+        add(toggle("Hide on invisible entities", "Hide ears when the entity is invisible.", () -> ears.hideInvisible, v -> ears.hideInvisible = v));
+        add(slider("Max render distance", "Hide ears on entities farther away.", 8, 64, 0, " blocks", () -> ears.distance, v -> ears.distance = v));
+        section("Appearance");
+        add(new Module.Colour(info("Ear colour", "Select an outer ear colour or enter a hex value."),
+                () -> ears.colour, v -> ears.colour = v, CatEarsSettings.PRESETS));
+        add(new Module.Colour(info("Inner ear colour", "Select an inner ear colour or enter a hex value."),
+                () -> ears.innerColour, v -> ears.innerColour = v, CatEarsSettings.PRESETS));
+        add(slider("Size scale", "Scale the ears.", 0.5, 2, 2, "×", () -> ears.scale, v -> ears.scale = v));
+        add(slider("Height offset", "Raise or lower the ears relative to the top of the head.", -0.3, 0.3, 2, " blocks",
+                () -> ears.heightOffset, v -> ears.heightOffset = v));
+    }
+
+    private void floorNotesOptions(DungeonFloorNotes notes) {
+        module("Dungeon Floor Notes", "Print your own reminder when entering a Catacombs floor", "Dungeons", () -> notes.enabled, v -> {
+            notes.enabled = v;
+            if (!v) DungeonFloorNotesModule.clear();
+        });
+        for (String prefix : List.of("F", "M")) {
+            section(prefix.equals("F") ? "Normal floors" : "Master Mode floors");
+            for (int i = 1; i <= 7; i++) {
+                String floor = prefix + i;
+                add(text(floor + " reminder", "Print this note in local chat when entering " + floor + ".",
+                        () -> notes.notes.getOrDefault(floor, ""), value -> notes.notes.put(floor, value), DungeonFloorNotes.MAX_LENGTH));
+            }
+        }
     }
 
     private void ringOptions() {

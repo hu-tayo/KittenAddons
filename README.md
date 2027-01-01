@@ -8,9 +8,33 @@ The hit preview outlines nearby living mobs that intersect the configured range 
 
 1. Install **Fabric Loader 0.20.1 or newer** for **Minecraft Java Edition 26.2**, using Java 25 or newer.
 2. Install [Fabric API 0.161.2+26.2](https://modrinth.com/mod/fabric-api/versions?g=26.2) or a later Fabric API release explicitly compatible with 26.2.
-3. Put `kittenaddons-2.4.4.jar` and the Fabric API jar in the `mods` folder of that Minecraft installation. Do not install the source ZIP or sources jar.
+3. Put `kittenaddons-2.5.4.jar` and the Fabric API jar in the `mods` folder of that Minecraft installation. Do not install the source ZIP or sources jar.
 4. Launch the Fabric 26.2 profile, join Hypixel SkyBlock, and hold Hyperion in your main hand.
 5. Press **H** or type **`/kittenaddons`** (or **`/ka`**) to open settings. Rebind H under Options → Controls → Key Binds → KittenAddons if another mod uses it.
+
+## Module catalog (2.5.4 merged)
+
+All 17 modules from both development histories are retained. The new Codex modules are independently toggleable.
+
+| Module | Description |
+| --- | --- |
+| Visual QoL | Click outside to close containers; close loadout/wardrobe after a manual switch. |
+| FOV Changer | Configurable field of view and dynamic FOV. |
+| Hyperion Overlay | Range ring, mob hit preview, counter, breakdown and casts HUD. |
+| RNG Tracker | Tracked dungeon RNG progress and alerts. |
+| Blood Rush Counter | Wither/blood-door progress HUD. |
+| Ragnarock | Strength and buff timer, plus optional nearby damage and hit totals per ten-second cast window (teammates can contribute). |
+| Miniboss Health HUD | Nearby displayed miniboss health. |
+| Aim Lock | Existing optional miniboss and real M5 Livid aim lock, including M5 Auto Ice Spray settings. These automate aim or casting and may violate server rules; disabled by default. |
+| Gyro Addons | Estimated range, count and highlights. |
+| ESP | Optional F4/M4 Spirit Animal boxes, including through-block mode; server-rule risk. |
+| Item Ability Cooldowns | Estimates cooldowns from observed uses and listed durations. |
+| Power Orb Coverage | Detected orb coverage and countdown. |
+| Cat Ears | Local player-model cosmetics, customizable colours, scope and size. |
+| Dungeon Drop Streaks | Tracks runs between observed selected RNG drops by floor and profile. |
+| Dungeon Floor Notes | Local floor-entry reminders. |
+| Dungeon Loadout Check | Checks manually saved equipped-item identity. |
+| Dungeon Session Stats | Summarizes observed scores and S+ rates by floor for the current session. |
 
 ## Controls
 
@@ -67,7 +91,7 @@ Use a **JDK 25** with `JAVA_HOME` set appropriately. Dependencies and Gradle dow
 .\gradlew.bat runClientGameTest
 ```
 
-On Linux/macOS, use `chmod +x gradlew` and `./gradlew` instead. The installable jar is `build/libs/kittenaddons-2.4.4.jar`.
+On Linux/macOS, use `chmod +x gradlew` and `./gradlew` instead. The installable jar is `build/libs/kittenaddons-2.5.4.jar`.
 
 The build uses pinned Loom 1.17.21, Gradle 9.5.1, Loader 0.20.1, Fabric API 0.161.2+26.2, and Minecraft 26.2. It uses Fabric extraction/render events, Minecraft's depth-tested translucent quad pipeline for the ring, and vanilla entity outline render states for the hit preview. The counter uses Fabric's HUD element registry.
 

@@ -31,7 +31,7 @@ public final class KittenAddonsScreen extends Screen {
             0xFFFF55, 0x55FF55, 0x55FFFF, 0x55EEFF, 0x5555FF, 0xFF55FF
     };
 
-    private record Colour(String label, IntSupplier get, IntConsumer set) {}
+    private record Colour(String label, IntSupplier get, IntConsumer set, int[] presets) {}
     private interface Row { void add(int x, int y, int width); }
     private final List<Row> rows = new ArrayList<>();
     private final java.util.Set<String> expanded = new java.util.HashSet<>();
@@ -181,7 +181,7 @@ public final class KittenAddonsScreen extends Screen {
             case Module.Number item -> rows.add(number(label, tip, item));
             case Module.Colour item -> rows.add((x, y, w) -> tooltip(addRenderableWidget(
                     new SwatchButton(x, y, w, label, item.get(), false, b -> {
-                        picker = new Colour(label, item.get(), item.set());
+                        picker = new Colour(label, item.get(), item.set(), item.presets() == null ? PRESETS : item.presets());
                         rebuildWidgets();
                     })), tip + " Click to choose a preset or enter a hex colour."));
             case Module.Text item -> rows.add(text(label, tip, item));
@@ -293,8 +293,8 @@ public final class KittenAddonsScreen extends Screen {
             }
         });
 
-        for (int i = 0; i < PRESETS.length; i++) {
-            int color = PRESETS[i];
+        for (int i = 0; i < picker.presets().length; i++) {
+            int color = picker.presets()[i];
             int x = pickerX + (i % columns) * (size + GAP);
             int y = paletteY + (i / columns) * pitch;
             tooltip(addRenderableWidget(new SwatchButton(x, y, size, hexColor(color), () -> color, true,

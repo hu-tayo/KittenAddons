@@ -18,7 +18,9 @@ final class Module {
     record Slider(Info info, double min, double max, int decimals, String suffix,
                   DoubleSupplier get, DoubleConsumer set) implements Setting {}
     record Number(Info info, int min, int max, IntSupplier get, IntConsumer set, boolean steps) implements Setting {}
-    record Colour(Info info, IntSupplier get, IntConsumer set) implements Setting {}
+    record Colour(Info info, IntSupplier get, IntConsumer set, int[] presets) implements Setting {
+        Colour(Info info, IntSupplier get, IntConsumer set) { this(info, get, set, null); }
+    }
     record Text(Info info, Supplier<String> get, Consumer<String> set, int limit) implements Setting {}
     record Template(Info info, Supplier<String> get, Consumer<String> set, String defaultValue, Runnable preview) implements Setting {}
     record Keybind(Info info, Supplier<KeyMapping> get) implements Setting {}

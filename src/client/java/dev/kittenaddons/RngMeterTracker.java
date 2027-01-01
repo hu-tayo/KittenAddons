@@ -204,6 +204,7 @@ public final class RngMeterTracker {
                 print(settings().claimMessage, matchedFloor, meter, 0);
                 showDropTitle(matchedFloor, meter.item, false);
             }
+            DungeonDropStreakModule.drops(matched);
         }
     }
 
@@ -410,6 +411,7 @@ public final class RngMeterTracker {
             debug("Score parsed: {} ({}) (ignored: duplicate or unknown floor)", score.score(), score.rank());
             return;
         }
+        DungeonSessionStatsModule.record(floor, score);
         var meter = profile().meter(floor);
         long progress = meter.current;
         meter.record(score.gained());
@@ -420,6 +422,7 @@ public final class RngMeterTracker {
                 profileId(), floor, score.score(), score.rank(), score.gained(), meter.itemName(), meter.current, meter.required, meter.runs(settings().defaultScore));
         if (settings().chat) print(meter.full() ? settings().fullMessage : settings().normalMessage, floor, meter, score.gained());
         if (meter.full() && settings().fullSound) mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1));
+        DungeonDropStreakModule.record(floor, meter);
     }
 
     static String displayedFloor() {

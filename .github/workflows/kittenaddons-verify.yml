@@ -1,0 +1,96 @@
+name: KittenAddons verified release candidate
+'on':
+  push:
+    branches: [ci/kittenaddons-verify]
+permissions:
+  contents: read
+concurrency:
+  group: feline-release-candidate
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.event.repository.id == 1507415080
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out candidate
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Prepare verified Java 25 and software graphics
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --proto '=https' --proto-redir '=https' --fail --show-error --silent --location --retry 2 \
+            --output jdk.tgz https://download.java.net/java/GA/jdk25.0.2/b1e0dfa218384cb9959bdcb897162d4e/10/GPL/openjdk-25.0.2_linux-x64_bin.tar.gz
+          echo '555ce0821e4fe175ea50d54518cd6fbece9663c1998de529bc6ce429534457df  jdk.tgz' | sha256sum --check --strict
+          mkdir kitten-jdk
+          tar xzf jdk.tgz --strip-components=1 -C kitten-jdk
+          echo "JAVA_HOME=$RUNNER_TEMP/kitten-jdk" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/kitten-jdk/bin" >> "$GITHUB_PATH"
+          if ! (command -v xvfb-run && command -v xauth && dpkg-query -W -f='${Status}\n' mesa-vulkan-drivers | grep -Fx 'install ok installed'); then
+            sudo apt-get -q update
+            sudo apt-get -qy --no-install-recommends install xvfb xauth mesa-vulkan-drivers
+          fi
+          icd="$(dpkg -L mesa-vulkan-drivers | grep -E '^/usr/share/vulkan/icd.d/lvp_icd(\.x86_64)?\.json$')"
+          test -f "$icd"
+          echo "VK_DRIVER_FILES=$icd" >> "$GITHUB_ENV"
+      - name: Verify wrapper and build
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo '497c8c2a7e5031f6aa847f88104aa80a93532ec32ee17bdb8d1d2f67a194a9c7  gradle/wrapper/gradle-wrapper.jar' | sha256sum --check --strict
+          grep -Fx 'distributionUrl=https\://services.gradle.org/distributions/gradle-9.5.1-bin.zip' gradle/wrapper/gradle-wrapper.properties
+          grep -Fx 'distributionSha256Sum=bafc141b619ad6350fd975fc903156dd5c151998cc8b058e8c1044ab5f7b031f' gradle/wrapper/gradle-wrapper.properties
+          ./gradlew clean build --no-daemon --no-configuration-cache --console=plain --stacktrace
+      - name: Run existing Fabric client game test in isolated display
+        timeout-minutes: 10
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          ALSOFT_DRIVERS: 'null'
+        shell: bash
+        run: |
+          set -euo pipefail
+          xvfb-run -a -s '-screen 0 1280x720x24' ./gradlew runClientGameTest --no-daemon --no-configuration-cache --console=plain --stacktrace
+      - name: Verify release JAR and test results
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib,re,shutil,struct,xml.etree.ElementTree as ET,zipfile
+          from pathlib import Path
+          version=re.search(r'^version=(\d+\.\d+\.\d+)$',Path('gradle.properties').read_text(),re.M).group(1)
+          jars=list(Path('build/libs').glob('kittenaddons-'+version+'.jar'))
+          assert len(jars)==1
+          jar=jars[0]
+          reports=sorted(Path('build/test-results/test').glob('TEST-*.xml'))
+          totals=dict(tests=0,failures=0,errors=0,skipped=0)
+          for report in reports:
+              suite=ET.parse(report).getroot()
+              for key in totals: totals[key]+=int(suite.attrib[key])
+          assert reports and totals['tests']>0 and not any(totals[k] for k in ('failures','errors','skipped'))
+          with zipfile.ZipFile(jar) as z:
+              names=z.namelist()
+              assert z.testzip() is None and len(names)==len(set(names))
+              meta=json.loads(z.read('fabric.mod.json'))
+              assert meta['id']=='kittenaddons' and meta['version']==version and meta['environment']=='client'
+              assert 'assets/kittenaddons/textures/entity/cat_ears.png' in names
+              for clazz in ('Modules','AimLock','LividSprayTracker','CatEarsLayer','RagnarockWindowTracker','DungeonDropStreakModule','DungeonFloorNotesModule','DungeonLoadoutModule','DungeonSessionStatsModule'):
+                  assert 'dev/kittenaddons/'+clazz+'.class' in names,clazz
+              assert not any('GameTest.class' in n or n.endswith('Test.class') for n in names)
+              classes=[n for n in names if n.endswith('.class')]
+              assert all(struct.unpack('>IHH',z.read(n)[:8])==(0xcafebabe,0,69) for n in classes)
+          summary=dict(commit=os.environ['GITHUB_SHA'],jar=jar.name,bytes=jar.stat().st_size,sha256=hashlib.sha256(jar.read_bytes()).hexdigest(),suites=len(reports),classes=len(classes),entries=len(names),client_game_test='passed',**totals)
+          out=Path('kitten-verified');out.mkdir();shutil.copyfile(jar,out/jar.name);(out/'test-summary.json').write_text(json.dumps(summary,indent=2)+'\n')
+          print(json.dumps(summary))
+          PY
+      - name: Upload verified JAR and summary
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: kittenaddons-verified-${{ github.sha }}
+          path: |
+            kitten-verified/kittenaddons-*.jar
+            kitten-verified/test-summary.json
+          if-no-files-found: error
+          retention-days: 3

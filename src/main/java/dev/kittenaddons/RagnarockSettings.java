@@ -10,6 +10,9 @@ final class RagnarockSettings {
     boolean partyChat = true;
     boolean hud;
     boolean debug;
+    boolean windowDamage = true;
+    boolean windowParty;
+    double windowRadius = 30;
     String chatFormat = CHAT_FORMAT;
     String partyFormat = PARTY_FORMAT;
     double x = DEFAULT_X;
@@ -19,6 +22,7 @@ final class RagnarockSettings {
     void sanitize() {
         if (chatFormat == null) chatFormat = CHAT_FORMAT;
         if (partyFormat == null) partyFormat = PARTY_FORMAT;
+        windowRadius = Double.isFinite(windowRadius) ? Math.clamp(windowRadius, 10, 60) : 30;
         x = Double.isFinite(x) ? Math.clamp(x, 0, 1) : DEFAULT_X;
         y = Double.isFinite(y) ? Math.clamp(y, 0, 1) : DEFAULT_Y;
         scale = Double.isFinite(scale) ? Math.clamp(scale, 0.5, 3) : 1;

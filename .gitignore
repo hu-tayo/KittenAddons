@@ -11,3 +11,5 @@ logs/
 .DS_Store
 .env
 .env.*
+
+!gradle/wrapper/gradle-wrapper.jar
