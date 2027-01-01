@@ -104,3 +104,15 @@ Grounding update: build and runClientGameTest passed. Corrected fixtures verify 
 - Not tested on live Hypixel: actual server ping tick behaviour, clone
   recognition, immunity expiry, cast success and weapon restoration.
   No server acceptance or anti-cheat safety is guaranteed.
+
+## Merged KittenAddons 2.5.4 — 1 January 2027
+
+The original Codex commit 4c5206d preserved 11 module cards; the previous GitHub main a527b3d had 12, with 6 shared. The combined registry contains all **17** unique cards. The merge retains Aim Lock and M5 Auto Ice Spray options as well as Ragnarock window damage, Cat Ears and the four new dungeon utilities.
+
+[GitHub Actions run 53161843446](https://github.com/hu-tayo/KittenAddons/actions/runs/53161843446) verified merge commit 1a6438c1b0aa09d816ee1dc44af8524af777bc22:
+- Java 25.0.2, Gradle 9.5.1, pinned Minecraft/Fabric; clean build passed in 53 seconds.
+- 90 unit tests in 22 suites, zero failures/errors/skips.
+- Fabric client game test passed in 1m 12s in an isolated singleplayer world using virtual display and software Vulkan, including the combined 17-module registry, preserved Ice Spray and Ragnarock window options, and the existing screenshot checks.
+- Independently verified artifact ZIP digest, JAR CRC, metadata, 160 non-preview Java 25 classes, 176 archive entries, all required merged classes and Cat Ears texture. Release JAR: 360,629 bytes, SHA-256 `561ad1bd597d7c13f213c28d1152dae8065b6807b72aedad71c2d39147da8b7f`.
+
+The final release commit adds this documentation only. Actual Hypixel behavior, hardware performance, and compatibility with other installed mods remain unverified. Aim/auto-cast and through-wall assists may violate server rules.
