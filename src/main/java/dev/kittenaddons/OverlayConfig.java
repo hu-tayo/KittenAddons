@@ -12,6 +12,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class OverlayConfig {
+    NotificationSettings notifications = new NotificationSettings();
+    HudTextSettings hudText = new HudTextSettings();
     DungeonFloorNotes dungeonFloorNotes = new DungeonFloorNotes();
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     public boolean hyperionModuleEnabled = true;
@@ -101,6 +103,9 @@ public final class OverlayConfig {
 
     public void sanitize() {
         var defaults = new OverlayConfig();
+        if (notifications == null) notifications = defaults.notifications;
+        if (hudText == null) hudText = defaults.hudText;
+        notifications.sanitize(); hudText.sanitize();
         if (dungeonFloorNotes == null) dungeonFloorNotes = defaults.dungeonFloorNotes;
         dungeonFloorNotes.sanitize();
         if (clickOutsideButton == null) clickOutsideButton = ClickOutsideButton.LEFT;

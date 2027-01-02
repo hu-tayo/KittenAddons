@@ -8,11 +8,11 @@ The hit preview outlines nearby living mobs that intersect the configured range 
 
 1. Install **Fabric Loader 0.20.1 or newer** for **Minecraft Java Edition 26.2**, using Java 25 or newer.
 2. Install [Fabric API 0.161.2+26.2](https://modrinth.com/mod/fabric-api/versions?g=26.2) or a later Fabric API release explicitly compatible with 26.2.
-3. Put `kittenaddons-2.5.4.jar` and the Fabric API jar in the `mods` folder of that Minecraft installation. Do not install the source ZIP or sources jar.
+3. Put `kittenaddons-2.5.5.jar` and the Fabric API jar in the `mods` folder of that Minecraft installation. Do not install the source ZIP or sources jar.
 4. Launch the Fabric 26.2 profile, join Hypixel SkyBlock, and hold Hyperion in your main hand.
 5. Press **H** or type **`/kittenaddons`** (or **`/ka`**) to open settings. Rebind H under Options → Controls → Key Binds → KittenAddons if another mod uses it.
 
-## Module catalog (2.5.4 merged)
+## Module catalog (2.5.5)
 
 All 17 modules from both development histories are retained. The new Codex modules are independently toggleable.
 
@@ -91,7 +91,7 @@ Use a **JDK 25** with `JAVA_HOME` set appropriately. Dependencies and Gradle dow
 .\gradlew.bat runClientGameTest
 ```
 
-On Linux/macOS, use `chmod +x gradlew` and `./gradlew` instead. The installable jar is `build/libs/kittenaddons-2.5.4.jar`.
+On Linux/macOS, use `chmod +x gradlew` and `./gradlew` instead. The installable jar is `build/libs/kittenaddons-2.5.5.jar`.
 
 The build uses pinned Loom 1.17.21, Gradle 9.5.1, Loader 0.20.1, Fabric API 0.161.2+26.2, and Minecraft 26.2. It uses Fabric extraction/render events, Minecraft's depth-tested translucent quad pipeline for the ring, and vanilla entity outline render states for the hit preview. The counter uses Fabric's HUD element registry.
 
@@ -152,3 +152,9 @@ Dungeons → Aim Lock (disabled by default). Hold G (rebindable) to acquire a na
 ### 2.4.4 additions
 
 Aim Lock → M5 Auto Ice Spray: optional automatic Ice Spray against a confirmed real Livid after the opening immunity timer. Put the wand in a hotbar slot and set the return weapon slot (1–9). The feature is disabled by default; optionally require the aim-lock key. Uses the observed negative-ID server ping tick signal documented by Devonian (340 ticks by default, from the opening dialogue; configurable 200–600), a seven-block ability range and a five-second cooldown. Unknown fight start or ambiguous clone identity suppresses casts. Automatic gameplay may violate Hypixel rules.
+
+### Local chat and HUD customization (2.5.5)
+
+All mod-generated local chat notices share a configurable prefix. The default is `&d&lka &7» ` (bold light purple, gray separator) followed by white text, e.g. `ka » Rag window: 16.3B damage (43 hits)`. Open `/ka` → **Appearance** → **Local chat** to set the prefix, default message colour, and individual templates. Use `{message}` to preserve the original notification, or `{damage}` and `{hits}` for Ragnarock window results. Blank templates suppress the corresponding local notice. Existing RNG and Ragnarock strength templates remain under their modules, with shipped defaults migrated to unprefixed white bodies; custom text is preserved. Party announcements and server messages are unchanged.
+
+Under **Appearance → HUD appearance**, edit each HUD's text using `{text}`, change the counter/casts/Ragnarock/RNG colours, mob separator, RNG bar and shadow, and edit positions and scales using the existing HUD editor. Blood Rush's own text templates and combat/mob colour settings remain in their module settings. Text customizations apply to both HUD rendering and editor measurements.

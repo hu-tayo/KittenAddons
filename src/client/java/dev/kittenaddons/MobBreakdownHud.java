@@ -72,6 +72,13 @@ final class MobBreakdownHud {
 
     static HitCounterHud.Bounds bounds(Font font, String text, int width, int height) {
         var config = KittenAddonsClient.config;
+        return rawBounds(font, java.util.Arrays.stream(text.split(" · ", -1))
+                .map(t -> config.hudText.format(HudTextSettings.Element.BREAKDOWN, t))
+                .collect(java.util.stream.Collectors.joining(config.hudText.breakdownSeparator)), width, height);
+    }
+
+    private static HitCounterHud.Bounds rawBounds(Font font, String text, int width, int height) {
+        var config = KittenAddonsClient.config;
         return HitCounterHud.bounds(font, text, width, height, config.breakdownX, config.breakdownY, config.breakdownScale);
     }
 
@@ -83,8 +90,10 @@ final class MobBreakdownHud {
     }
 
     private static void drawParts(GuiGraphicsExtractor graphics, Font font, List<Part> parts) {
-        String text = parts.stream().map(Part::text).collect(java.util.stream.Collectors.joining(" \u00b7 "));
-        var bounds = bounds(font, text, graphics.guiWidth(), graphics.guiHeight());
+        var style = KittenAddonsClient.config.hudText;
+        parts = parts.stream().map(p -> new Part(style.format(HudTextSettings.Element.BREAKDOWN, p.text()), p.color())).toList();
+        String text = parts.stream().map(Part::text).collect(java.util.stream.Collectors.joining(style.breakdownSeparator));
+        var bounds = rawBounds(font, text, graphics.guiWidth(), graphics.guiHeight());
         var pose = graphics.pose();
         pose.pushMatrix();
         try {
@@ -94,11 +103,11 @@ final class MobBreakdownHud {
             int x = 0;
             for (int i = 0; i < parts.size(); i++) {
                 if (i > 0) {
-                    graphics.text(font, " \u00b7 ", x, 0, 0xFF000000 | KittenAddonsClient.config.breakdownSeparatorColor, true);
-                    x += font.width(" \u00b7 ");
+                    graphics.text(font, style.breakdownSeparator, x, 0, 0xFF000000 | KittenAddonsClient.config.breakdownSeparatorColor, style.shadow);
+                    x += font.width(style.breakdownSeparator);
                 }
                 Part part = parts.get(i);
-                graphics.text(font, part.text(), x, 0, 0xFF000000 | part.color(), true);
+                graphics.text(font, part.text(), x, 0, 0xFF000000 | part.color(), style.shadow);
                 x += font.width(part.text());
             }
         } finally { pose.popMatrix(); }

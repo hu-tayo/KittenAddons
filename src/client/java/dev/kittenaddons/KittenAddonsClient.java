@@ -80,13 +80,13 @@ public final class KittenAddonsClient implements ClientModInitializer {
             while (fovKey.consumeClick()) {
                 config.fovModuleEnabled = !config.fovModuleEnabled;
                 saveConfig();
-                tell("Custom FOV " + (config.fovModuleEnabled ? "enabled" : "disabled"));
+                tell(NotificationSettings.Notice.FOV, "Custom FOV " + (config.fovModuleEnabled ? "enabled" : "disabled"));
             }
             while (settingsKey.consumeClick()) if (mc.player != null) openSettings = true;
             while (toggleKey.consumeClick()) {
                 config.enabled = !config.enabled;
                 saveConfig();
-                tell("Ring " + (config.enabled ? "enabled" : "disabled"));
+                tell(NotificationSettings.Notice.RING, "Ring " + (config.enabled ? "enabled" : "disabled"));
             }
             if (openSettings && mc.player != null) {
                 openSettings = false;
@@ -156,19 +156,19 @@ public final class KittenAddonsClient implements ClientModInitializer {
                     .then(literal("toggle").executes(ctx -> {
                         config.enabled = !config.enabled;
                         saveConfig();
-                        tell("Ring " + (config.enabled ? "enabled" : "disabled"));
+                        tell(NotificationSettings.Notice.RING, "Ring " + (config.enabled ? "enabled" : "disabled"));
                         return 1;
                     }))
                     .then(literal("preview").executes(ctx -> {
                         preview = !preview;
-                        tell("Preview " + (preview ? "ON (ignores weapon/server filters)" : "OFF"));
+                        tell(NotificationSettings.Notice.PREVIEW, "Preview " + (preview ? "ON (ignores weapon/server filters)" : "OFF"));
                         return 1;
                     }))
                     .then(literal("radius").then(argument("blocks", DoubleArgumentType.doubleArg(6, 7))
                         .executes(ctx -> {
                             config.extraRadius = DoubleArgumentType.getDouble(ctx, "blocks") - 6;
                             saveConfig();
-                            tell(String.format(Locale.ROOT, "Approximate radius: %.2f blocks", config.radius()));
+                            tell(NotificationSettings.Notice.RADIUS, String.format(Locale.ROOT, "Approximate radius: %.2f blocks", config.radius()));
                             return 1;
                         })))
                     .then(literal("readycolor").then(argument("hex", StringArgumentType.greedyString())
@@ -179,11 +179,11 @@ public final class KittenAddonsClient implements ClientModInitializer {
                         .executes(ctx -> {
                             config.readyThreshold = IntegerArgumentType.getInteger(ctx, "number");
                             saveConfig();
-                            tell("Ready threshold: " + config.readyThreshold);
+                            tell(NotificationSettings.Notice.THRESHOLD, "Ready threshold: " + config.readyThreshold);
                             return 1;
                         })))
                     .then(literal("status").executes(ctx -> {
-                        tell(String.format(Locale.ROOT, "%s | radius %.2f | Hypixel only: %s | preview: %s",
+                        tell(NotificationSettings.Notice.STATUS, String.format(Locale.ROOT, "%s | radius %.2f | Hypixel only: %s | preview: %s",
                                 config.enabled ? "Enabled" : "Disabled", config.radius(), config.hypixelOnly, preview));
                         return 1;
                     })));
@@ -214,10 +214,10 @@ public final class KittenAddonsClient implements ClientModInitializer {
             int color = OverlayConfig.parseHexColor(input);
             if (ready) config.readyColor = color; else config.ringColor = color;
             saveConfig();
-            tell(String.format(Locale.ROOT, "%s colour: #%06X", ready ? "Ready" : "Not ready", color));
+            tell(NotificationSettings.Notice.COLOUR, String.format(Locale.ROOT, "%s colour: #%06X", ready ? "Ready" : "Not ready", color));
             return 1;
         } catch (IllegalArgumentException ex) {
-            tell("Invalid colour. Use exactly six hexadecimal digits, optionally preceded by #.");
+            tell(NotificationSettings.Notice.INVALID_COLOUR, "Invalid colour. Use exactly six hexadecimal digits, optionally preceded by #.");
             return 0;
         }
     }
@@ -233,12 +233,11 @@ public final class KittenAddonsClient implements ClientModInitializer {
         try { config.save(CONFIG_PATH); }
         catch (IOException ex) {
             LOGGER.error("Cannot save KittenAddons settings", ex);
-            tell("Settings work for this session but could not be saved; check latest.log.");
+            tell(NotificationSettings.Notice.SAVE_ERROR, "Settings work for this session but could not be saved; check latest.log.");
         }
     }
 
-    private static void tell(String message) {
-        var player = Minecraft.getInstance().player;
-        if (player != null) player.sendSystemMessage(Component.literal("[KittenAddons] " + message));
+    private static void tell(NotificationSettings.Notice notice, String message) {
+        LocalNotifications.show(notice, message);
     }
 }

@@ -25,13 +25,15 @@ final class RngMeterHud {
     }
 
     private static int textWidth(Font font, Display display) {
-        return Math.max(font.width(display.title()), font.width(display.details()));
+        var style = KittenAddonsClient.config.hudText;
+        return Math.max(font.width(style.format(HudTextSettings.Element.RNG_TITLE, display.title())),
+                font.width(style.format(HudTextSettings.Element.RNG_DETAILS, display.details())));
     }
 
     static HitCounterHud.Bounds bounds(Font font, Display display, int width, int height) {
         var settings = RngMeterTracker.settings();
         int w = (int) Math.ceil(textWidth(font, display) * settings.scale) + 1;
-        int h = (int) Math.ceil((font.lineHeight * 2 + 6) * settings.scale) + 1;
+        int h = (int) Math.ceil((font.lineHeight * 2 + (KittenAddonsClient.config.hudText.rngBar ? 6 : 0)) * settings.scale) + 1;
         return new HitCounterHud.Bounds(Math.clamp((int) Math.round(settings.x * width), 0, Math.max(0, width - w)),
                 Math.clamp((int) Math.round(settings.y * height - h / 2.0), 0, Math.max(0, height - h)), w, h);
     }
@@ -44,11 +46,14 @@ final class RngMeterHud {
             pose.translate(bounds.x(), bounds.y());
             float scale = (float) RngMeterTracker.settings().scale;
             pose.scale(scale, scale);
-            graphics.text(font, display.title(), 0, 0, 0xFF55FFFF, true);
-            graphics.text(font, display.details(), 0, font.lineHeight, 0xFFFFFFFF, true);
-            int y = font.lineHeight * 2 + 2, w = textWidth(font, display);
-            graphics.fill(0, y, w, y + 3, 0xAA222222);
-            graphics.fill(0, y, (int) Math.round(w * Math.clamp(display.fraction(), 0, 1)), y + 3, 0xFF55FFFF);
+            var style = KittenAddonsClient.config.hudText;
+            graphics.text(font, style.format(HudTextSettings.Element.RNG_TITLE, display.title()), 0, 0, 0xFF000000 | style.rngTitleColor, style.shadow);
+            graphics.text(font, style.format(HudTextSettings.Element.RNG_DETAILS, display.details()), 0, font.lineHeight, 0xFF000000 | style.rngDetailsColor, style.shadow);
+            if (style.rngBar) {
+                int y = font.lineHeight * 2 + 2, w = textWidth(font, display);
+                graphics.fill(0, y, w, y + 3, 0xAA222222);
+                graphics.fill(0, y, (int) Math.round(w * Math.clamp(display.fraction(), 0, 1)), y + 3, 0xFF000000 | style.rngBarColor);
+            }
         } finally { pose.popMatrix(); }
     }
 }

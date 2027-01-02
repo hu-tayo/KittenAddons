@@ -19,7 +19,7 @@ final class RagnarockHud {
 
     static HitCounterHud.Bounds bounds(Font font, String text, int width, int height) {
         var settings = RagnarockTracker.settings();
-        int w = (int) Math.ceil(font.width(text) * settings.scale) + 1;
+        int w = (int) Math.ceil(font.width(KittenAddonsClient.config.hudText.format(HudTextSettings.Element.RAGNAROCK, text)) * settings.scale) + 1;
         int h = (int) Math.ceil(font.lineHeight * settings.scale) + 1;
         return new HitCounterHud.Bounds(Math.clamp((int) Math.round(settings.x * width), 0, Math.max(0, width - w)),
                 Math.clamp((int) Math.round(settings.y * height - h / 2.0), 0, Math.max(0, height - h)), w, h);
@@ -33,7 +33,7 @@ final class RagnarockHud {
         try {
             pose.translate(bounds.x(), bounds.y());
             pose.scale(scale, scale);
-            graphics.text(font, text, 0, 0, 0xFFFFFFFF, true);
+            graphics.text(font, KittenAddonsClient.config.hudText.format(HudTextSettings.Element.RAGNAROCK, text), 0, 0, 0xFF000000 | KittenAddonsClient.config.hudText.ragColor, KittenAddonsClient.config.hudText.shadow);
         } finally { pose.popMatrix(); }
     }
 }

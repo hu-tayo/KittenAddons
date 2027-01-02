@@ -85,7 +85,7 @@ public final class CastsHud {
 
     static HitCounterHud.Bounds bounds(Font font, String text, int width, int height) {
         var config = KittenAddonsClient.config;
-        return HitCounterHud.bounds(font, text, width, height, config.castsX, config.castsY, config.castsScale);
+        return HitCounterHud.bounds(font, KittenAddonsClient.config.hudText.format(HudTextSettings.Element.CASTS, text), width, height, config.castsX, config.castsY, config.castsScale);
     }
 
     static void draw(GuiGraphicsExtractor graphics, Font font, String text, int color) {
@@ -96,7 +96,7 @@ public final class CastsHud {
             pose.translate(bounds.x(), bounds.y());
             float scale = (float) KittenAddonsClient.config.castsScale;
             pose.scale(scale, scale);
-            graphics.text(font, text, 0, 0, color, true);
+            graphics.text(font, KittenAddonsClient.config.hudText.format(HudTextSettings.Element.CASTS, text), 0, 0, 0xFF000000 | (color == 0xFFFF5555 ? KittenAddonsClient.config.hudText.castsWarningColor : KittenAddonsClient.config.hudText.castsColor), KittenAddonsClient.config.hudText.shadow);
         } finally { pose.popMatrix(); }
     }
 }

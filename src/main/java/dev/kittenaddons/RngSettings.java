@@ -6,9 +6,9 @@ import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
 public final class RngSettings {
-    public static final String NORMAL_MESSAGE = "&b[RNG] &f{floor} RNG meter: {current}/{required} ({percent}%) · +{gained} this run · ~{runs} runs to {item}";
-    public static final String FULL_MESSAGE = "&6&lRNG meter full! &e{item} on {floor}";
-    public static final String CLAIM_MESSAGE = "[RNG] Got {item} on {floor}! Meter reset to 0.";
+    public static final String NORMAL_MESSAGE = "{floor} RNG meter: {current}/{required} ({percent}%) · +{gained} this run · ~{runs} runs to {item}";
+    public static final String FULL_MESSAGE = "RNG meter full! {item} on {floor}";
+    public static final String CLAIM_MESSAGE = "Got {item} on {floor}! Meter reset to 0.";
     public boolean enabled = true;
     public boolean hud = true;
     public boolean dungeonOnly = true;
@@ -63,9 +63,9 @@ public final class RngSettings {
         x = Double.isFinite(x) ? Math.clamp(x, 0, 1) : 0.02;
         y = Double.isFinite(y) ? Math.clamp(y, 0, 1) : 0.35;
         scale = Double.isFinite(scale) ? Math.clamp(scale, 0.5, 3) : 1;
-        if (normalMessage == null) normalMessage = NORMAL_MESSAGE;
-        if (fullMessage == null) fullMessage = FULL_MESSAGE;
-        if (claimMessage == null) claimMessage = CLAIM_MESSAGE;
+        if (normalMessage == null || normalMessage.equals("&b[RNG] &f{floor} RNG meter: {current}/{required} ({percent}%) · +{gained} this run · ~{runs} runs to {item}")) normalMessage = NORMAL_MESSAGE;
+        if (fullMessage == null || fullMessage.equals("&6&lRNG meter full! &e{item} on {floor}")) fullMessage = FULL_MESSAGE;
+        if (claimMessage == null || claimMessage.equals("[RNG] Got {item} on {floor}! Meter reset to 0.")) claimMessage = CLAIM_MESSAGE;
         if (dropTitleText == null) dropTitleText = "&6%ITEM%";
         if (dropSubtitleText == null) dropSubtitleText = "&eRNG drop! %FLOOR% meter reset";
         dropTitleSeconds = Math.clamp(dropTitleSeconds, 1, 60);

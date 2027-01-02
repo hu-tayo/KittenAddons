@@ -13,7 +13,7 @@ final class DungeonDropStreakModule {
         var streak = settings.record(SkyBlockProfile.current(), floor, meter.item, meter.dropSeen);
         if (streak == null) return;
         KittenAddonsClient.saveConfig();
-        if (settings.afterRun) print(floor + " · " + streak.description());
+        if (settings.afterRun) print(NotificationSettings.Notice.STREAK_RESULT, floor + " · " + streak.description());
     }
 
     static void drops(List<String> floors) {
@@ -30,22 +30,22 @@ final class DungeonDropStreakModule {
         var settings = KittenAddonsClient.config.dungeonDropStreaks;
         if (!settings.enabled) return;
         if (!RngMeterTracker.settings().enabled) {
-            print("Enable the RNG Meter module to track runs and drops.");
+            print(NotificationSettings.Notice.STREAK_DISABLED, "Enable the RNG Meter module to track runs and drops.");
             return;
         }
         var selected = RngMeterTracker.profile().floors.entrySet().stream()
                 .filter(entry -> entry.getValue().selected()).sorted(java.util.Map.Entry.comparingByKey()).toList();
         if (selected.isEmpty()) {
-            print("Open a Catacombs RNG Meter menu with a selected reward to start tracking.");
+            print(NotificationSettings.Notice.STREAK_EMPTY, "Open a Catacombs RNG Meter menu with a selected reward to start tracking.");
             return;
         }
         for (var entry : selected) {
             var streak = settings.get(SkyBlockProfile.current(), entry.getKey(), entry.getValue().item);
-            print(entry.getKey() + " · " + streak.description());
+            print(NotificationSettings.Notice.STREAK_RESULT, entry.getKey() + " · " + streak.description());
         }
     }
 
-    private static void print(String message) {
-        Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(Component.literal("[Dungeon Drop Streaks] " + message));
+    private static void print(NotificationSettings.Notice notice, String message) {
+        LocalNotifications.show(notice, message);
     }
 }

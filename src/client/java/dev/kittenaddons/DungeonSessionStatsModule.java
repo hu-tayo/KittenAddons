@@ -16,21 +16,21 @@ final class DungeonSessionStatsModule {
         if (!KittenAddonsClient.config.dungeonSessionStats) return;
         var summary = STATS.summary(SkyBlockProfile.current());
         if (summary.isEmpty()) {
-            print("No scored runs recorded on this profile. Enable RNG Tracker and finish a run.");
+            print(NotificationSettings.Notice.SESSION_EMPTY, "No scored runs recorded on this profile. Enable RNG Tracker and finish a run.");
         } else {
-            for (var floor : summary) print(floor.describe());
+            for (var floor : summary) print(NotificationSettings.Notice.SESSION_RESULT, floor.describe());
         }
     }
 
     static void clearProfile() {
         if (!KittenAddonsClient.config.dungeonSessionStats) return;
         STATS.clear(SkyBlockProfile.current());
-        print("Cleared session stats for this profile.");
+        print(NotificationSettings.Notice.SESSION_CLEARED, "Cleared session stats for this profile.");
     }
 
     static void clear() { STATS.clear(); }
 
-    private static void print(String message) {
-        Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(Component.literal("[Dungeon Session Stats] " + message));
+    private static void print(NotificationSettings.Notice notice, String message) {
+        LocalNotifications.show(notice, message);
     }
 }

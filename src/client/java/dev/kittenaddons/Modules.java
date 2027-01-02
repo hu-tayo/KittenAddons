@@ -24,9 +24,42 @@ final class Modules {
     static List<Module.Setting> appearance() {
         var catalog = new Modules();
         catalog.section("Appearance");
-        return List.of(catalog.colour("Accent colour", "Choose the KittenAddons interface accent.",
-                        () -> KittenAddonsClient.config.accentColor, v -> KittenAddonsClient.config.accentColor = v),
-                catalog.keybind("Settings key", () -> KittenAddonsClient.settingsKey));
+        var c = KittenAddonsClient.config;
+        var options = new ArrayList<Module.Setting>();
+        options.add(catalog.colour("Accent colour", "Choose the KittenAddons interface accent.",
+                () -> c.accentColor, v -> c.accentColor = v));
+        options.add(catalog.keybind("Settings key", () -> KittenAddonsClient.settingsKey));
+        catalog.section("Local chat");
+        var n = c.notifications;
+        options.add(catalog.text("Chat prefix", "Use & colour and formatting codes. Default: &d&lka &7» (including trailing space).",
+                () -> n.prefix, v -> n.prefix = v, NotificationSettings.MAX_LENGTH));
+        options.add(catalog.colour("Default message colour", "Colour after the prefix; templates can override with & colour codes.", () -> n.bodyColor, v -> n.bodyColor = v));
+        options.add(catalog.action("Preview chat style", "Display a sample notification in local chat.", screen -> LocalNotifications.showBody("Rag window: 16.3B damage (43 hits)")));
+        for (var notice : NotificationSettings.Notice.values()) {
+            options.add(catalog.text(notice.label + " template", "Use {message} for the original message; Rag window also supports {damage} and {hits}. & codes supported; empty suppresses local notice.",
+                    () -> n.template(notice), v -> n.templates.put(notice, v), NotificationSettings.MAX_LENGTH));
+        }
+        catalog.section("HUD appearance");
+        var h = c.hudText;
+        options.add(catalog.toggle("HUD text shadow", "Draw a shadow behind HUD text.", () -> h.shadow, v -> h.shadow = v));
+        options.add(catalog.action("Edit all HUD positions", "Drag and scroll to reposition and resize HUD elements.",
+                screen -> Minecraft.getInstance().gui.setScreen(new HitCounterEditor(screen))));
+        for (var element : HudTextSettings.Element.values()) {
+            options.add(catalog.text(element.label + " HUD text", "Use {text} for the original live value. The preview uses the same template.",
+                    () -> h.template(element), v -> h.formats.put(element,v), NotificationSettings.MAX_LENGTH));
+        }
+        options.add(catalog.text("Mob breakdown separator", "Text separating mob entries.", () -> h.breakdownSeparator, v -> h.breakdownSeparator = v, 64));
+        options.add(catalog.colour("Mob counter colour", "Mob counter text colour.", () -> h.counterColor, v -> h.counterColor = v));
+        options.add(catalog.colour("Casts colour", "Normal casts text colour.", () -> h.castsColor, v -> h.castsColor = v));
+        options.add(catalog.colour("Casts warning colour", "Low casts text colour.", () -> h.castsWarningColor, v -> h.castsWarningColor = v));
+        options.add(catalog.colour("Ragnarock HUD colour", "Ragnarock timer text colour.", () -> h.ragColor, v -> h.ragColor = v));
+        options.add(catalog.colour("RNG title colour", "RNG title text colour.", () -> h.rngTitleColor, v -> h.rngTitleColor = v));
+        options.add(catalog.colour("RNG details colour", "RNG details text colour.", () -> h.rngDetailsColor, v -> h.rngDetailsColor = v));
+        options.add(catalog.colour("RNG progress colour", "RNG meter fill colour.", () -> h.rngBarColor, v -> h.rngBarColor = v));
+        options.add(catalog.toggle("RNG progress bar", "Show the meter progress bar.", () -> h.rngBar, v -> h.rngBar = v));
+        options.add(catalog.toggle("Orb type colour", "Use the colour of the detected orb. Off uses the configured text colour.", () -> h.orbUseTypeColor, v -> h.orbUseTypeColor = v));
+        options.add(catalog.colour("Orb custom HUD colour", "Used when Orb type colour is off.", () -> c.powerOrb.color, v -> c.powerOrb.color = v));
+        return List.copyOf(options);
     }
 
     private void module(String name, String description, String category, BooleanSupplier enabled, Consumer<Boolean> setEnabled) {
@@ -135,6 +168,12 @@ final class Modules {
         add(toggle("Party chat", "Announce the Strength gain with /pc, at most once every 20 seconds.", () -> rag.partyChat, v -> rag.partyChat = v));
         add(text("Party chat format", "Use %STRENGTH%. Enter the message without /pc.", () -> rag.partyFormat, v -> rag.partyFormat = v, 256));
         section("Window damage");
+        add(text("Rag window local message", "Use {damage}, {hits}, {message} and & colour codes. Empty hides the local message only.",
+                () -> c.notifications.template(NotificationSettings.Notice.RAG_WINDOW),
+                v -> c.notifications.templates.put(NotificationSettings.Notice.RAG_WINDOW, v), NotificationSettings.MAX_LENGTH));
+        add(text("Rag window no hits message", "Use {damage}, {hits}, {message} and & colour codes.",
+                () -> c.notifications.template(NotificationSettings.Notice.RAG_NO_HITS),
+                v -> c.notifications.templates.put(NotificationSettings.Notice.RAG_NO_HITS, v), NotificationSettings.MAX_LENGTH));
         add(toggle("Show Rag window damage", "Report nearby damage during the ten-second buff in local chat.",
                 () -> rag.windowDamage, v -> rag.windowDamage = v));
         add(toggle("Announce Rag window to party", "Also announce the window result in party chat.",

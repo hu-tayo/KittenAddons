@@ -366,7 +366,7 @@ public final class RngMeterTracker {
 
     public static void receiveDisplayed(Component message) {
         var mc = Minecraft.getInstance();
-        if (printing) return;
+        if (printing || LocalNotifications.emitting()) return;
         if (mc.isSameThread()) receive(message, "chat");
         else mc.execute(() -> receive(message, "chat"));
     }
@@ -431,14 +431,13 @@ public final class RngMeterTracker {
 
     static int resetFloor(String input) {
         String floor = RngMeterParser.validFloor(input);
-        var chat = Minecraft.getInstance().gui.hud.getChat();
         if (floor == null) {
-            chat.addClientSystemMessage(Component.literal("[RNG] Use F1–F7 or M1–M7."));
+            LocalNotifications.show(NotificationSettings.Notice.RNG_INVALID, "Use F1–F7 or M1–M7.");
             return 0;
         }
         profile().meter(floor).current = 0;
         save();
-        chat.addClientSystemMessage(Component.literal("[RNG] " + floor + " meter reset to 0."));
+        LocalNotifications.show(NotificationSettings.Notice.RNG_RESET, floor + " meter reset to 0.");
         return 1;
     }
 
@@ -454,7 +453,7 @@ public final class RngMeterTracker {
                 }
             }
         }
-        if (!found && !filter.isBlank()) Minecraft.getInstance().player.sendSystemMessage(Component.literal("[RNG] No tracked RNG meter for " + filter));
+        if (!found && !filter.isBlank()) LocalNotifications.show(NotificationSettings.Notice.RNG_NOT_FOUND, "No tracked RNG meter for " + filter);
         return 1;
     }
 
@@ -472,7 +471,7 @@ public final class RngMeterTracker {
         String floor = run.floor() != null ? run.floor() : profile().lastFloor;
         var meter = floor == null ? null : profile().floors.get(floor);
         if (meter == null || !meter.selected()) {
-            Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(Component.literal("[RNG] No selected drop for the current floor."));
+            LocalNotifications.show(NotificationSettings.Notice.RNG_NO_DROP, "No selected drop for the current floor.");
             return;
         }
         showDropTitle(floor, meter.item, true);
@@ -510,15 +509,19 @@ public final class RngMeterTracker {
         if (mc.player != null && !template.isEmpty()) {
             printing = true;
             try {
-                mc.gui.hud.getChat().addClientSystemMessage(formatted(RngMeterData.message(template, floor, meter, gained, settings().defaultScore)));
+                LocalNotifications.showBody(RngMeterData.message(template, floor, meter, gained, settings().defaultScore));
             } finally { printing = false; }
         }
     }
 
     static Component formatted(String text) {
+        return formatted(text, Style.EMPTY);
+    }
+
+    static Component formatted(String text, Style initial) {
         var result = Component.empty();
         var segment = new StringBuilder();
-        Style style = Style.EMPTY;
+        Style style = initial;
         for (int i = 0; i < text.length(); i++) {
             char character = text.charAt(i);
             if (character == '&' && i + 1 < text.length()) {

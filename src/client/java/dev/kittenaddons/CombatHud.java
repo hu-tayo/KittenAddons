@@ -55,7 +55,15 @@ final class CombatHud {
                 panels.add(new Panel(c.powerOrb, List.of(new Line(text, -1, sample ? 0xFF5555 : orb.label().color()))));
             }
         }
-        return panels;
+        var style = c.hudText;
+        return panels.stream().map(panel -> {
+            var element = panel.settings == c.miniboss ? HudTextSettings.Element.MINIBOSS
+                    : panel.settings == c.gyro ? HudTextSettings.Element.GYRO
+                    : panel.settings == c.cooldowns ? HudTextSettings.Element.COOLDOWNS : HudTextSettings.Element.ORB;
+            return new Panel(panel.settings, panel.lines.stream().map(line ->
+                    new Line(style.format(element, line.text), line.progress,
+                            element == HudTextSettings.Element.ORB && !style.orbUseTypeColor ? c.powerOrb.color : line.color)).toList());
+        }).toList();
     }
 
     private static String seconds(double seconds) { return String.format(Locale.ROOT, "%.1fs", seconds); }
@@ -79,7 +87,7 @@ final class CombatHud {
             int y = 0;
             int width = panel.lines.stream().mapToInt(l -> font.width(l.text)).max().orElse(1);
             for (Line line : panel.lines) {
-                graphics.text(font, line.text, 0, y, 0xFF000000 | line.color, true);
+                graphics.text(font, line.text, 0, y, 0xFF000000 | line.color, KittenAddonsClient.config.hudText.shadow);
                 if (line.progress >= 0) {
                     graphics.fill(0, y + font.lineHeight, width, y + font.lineHeight + 3, 0xAA333333);
                     graphics.fill(0, y + font.lineHeight, (int) Math.round(width * line.progress), y + font.lineHeight + 3, 0xFF000000 | line.color);

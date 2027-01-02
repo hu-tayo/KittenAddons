@@ -55,7 +55,7 @@ final class RagnarockWindowTracker {
 
     private static void report(Minecraft mc, RagWindowDamage.Result result) {
         String message = result.message();
-        mc.gui.hud.getChat().addClientSystemMessage(Component.literal("[Ragnarock] " + message));
+        LocalNotifications.showBody(KittenAddonsClient.config.notifications.rag(result.damage(), result.hits()));
         if (!RagnarockTracker.settings().windowParty) {
             LOGGER.info("[RagDebug] window party message SKIPPED: party announcement disabled");
         } else if (mc.player == null || mc.getConnection() != mc.player.connection) {

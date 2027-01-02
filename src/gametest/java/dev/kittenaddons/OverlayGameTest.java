@@ -47,6 +47,26 @@ public final class OverlayGameTest implements FabricClientGameTest {
             var rag = modules.stream().filter(module -> module.name.equals("Ragnarock")).findFirst().orElseThrow();
             check(rag.settings.stream().anyMatch(setting -> setting.info().name().equals("Show Rag window damage")),
                     "Ragnarock window setting was lost in the merge");
+            var old = KittenAddonsClient.config;
+            try {
+                KittenAddonsClient.config = new OverlayConfig();
+                var appearance = Modules.appearance();
+                check(appearance.stream().anyMatch(setting -> setting.info().name().equals("Chat prefix")), "Missing chat prefix setting");
+                check(appearance.stream().anyMatch(setting -> setting.info().name().equals("Mob counter HUD text")), "Missing HUD text setting");
+                var message = LocalNotifications.component("Rag window: 16.3B damage (43 hits)");
+                check(message.getString().equals("ka » Rag window: 16.3B damage (43 hits)"), "Incorrect local chat prefix");
+                var styled = new java.util.ArrayList<String>();
+                message.visit((style, text) -> {
+                    if (!text.isEmpty()) styled.add(text + ":" + style.getColor().getValue() + ":" + style.isBold());
+                    return java.util.Optional.empty();
+                }, net.minecraft.network.chat.Style.EMPTY);
+                check(styled.contains("ka :" + 0xFF55FF + ":true"), "Prefix must be bold pink: " + styled);
+                check(styled.contains("» :" + 0xAAAAAA + ":false"), "Separator must be gray: " + styled);
+                check(styled.contains("Rag window: 16.3B damage (43 hits):" + 0xFFFFFF + ":false"), "Body must reset to white: " + styled);
+                KittenAddonsClient.config.hudText.formats.put(HudTextSettings.Element.COUNTER, "Targets: {text}");
+                var sample = HitCounterHud.bounds(mc.font,"12 mobs",854,480);
+                check(sample.width() > HitCounterHud.bounds(mc.font,"12 mobs",854,480,.54,.5,1).width(), "Custom text not measured by HUD editor");
+            } finally { KittenAddonsClient.config = old; }
             try {
                 Class.forName("dev.kittenaddons.HitBoxRenderer", true, HitBoxRenderer.class.getClassLoader());
             } catch (ClassNotFoundException ex) {

@@ -23,7 +23,7 @@ final class HitCounterHud {
 
     static Bounds bounds(Font font, String text, int width, int height) {
         OverlayConfig config = KittenAddonsClient.config;
-        return bounds(font, text, width, height, config.counterX, config.counterY, config.counterScale);
+        return bounds(font, KittenAddonsClient.config.hudText.format(HudTextSettings.Element.COUNTER, text), width, height, config.counterX, config.counterY, config.counterScale);
     }
 
     static Bounds bounds(Font font, String text, int width, int height, double posX, double posY, double scale) {
@@ -42,7 +42,7 @@ final class HitCounterHud {
         try {
             pose.translate(bounds.x, bounds.y);
             pose.scale(scale, scale);
-            graphics.text(font, text, 0, 0, 0xFFFFFFFF, true);
+            graphics.text(font, KittenAddonsClient.config.hudText.format(HudTextSettings.Element.COUNTER, text), 0, 0, 0xFF000000 | KittenAddonsClient.config.hudText.counterColor, KittenAddonsClient.config.hudText.shadow);
         } finally {
             pose.popMatrix();
         }

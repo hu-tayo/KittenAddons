@@ -26,6 +26,6 @@ final class DungeonFloorNotesModule {
         var server = mc.getCurrentServer();
         if (server == null || !ServerAddress.isHypixel(server.ip)) return;
         String note = ENTRY.reminder(settings, message.getString(), Util.getMillis());
-        if (note != null) mc.gui.hud.getChat().addClientSystemMessage(Component.literal("[Floor Notes] " + note));
+        if (note != null) LocalNotifications.show(NotificationSettings.Notice.FLOOR_NOTE, note);
     }
 }

@@ -63,8 +63,14 @@ public final class KittenAddonsScreen extends Screen {
         var appearance = Modules.appearance().stream()
                 .filter(option -> matches(term, option.info().name(), option.info().description(), option.info().section())).toList();
         if ((category.equals("Appearance") || !term.isEmpty()) && !appearance.isEmpty()) {
-            rows.add(sectionRow("Appearance"));
-            appearance.forEach(this::addSettingRows);
+            String preceding = "";
+            for (var item : appearance) {
+                if (!item.info().section().equals(preceding)) {
+                    preceding = item.info().section();
+                    rows.add(sectionRow(preceding));
+                }
+                addSettingRows(item);
+            }
         }
         if (!category.equals("Appearance") || !query.isBlank()) {
             for (var module : modules) {

@@ -1,7 +1,7 @@
 package dev.kittenaddons;
 
 final class RagnarockSettings {
-    static final String CHAT_FORMAT = "[Ragnarock] Strength gained: %STRENGTH%";
+    static final String CHAT_FORMAT = "Strength gained: %STRENGTH%";
     static final String PARTY_FORMAT = "Strength gained: %STRENGTH%";
     static final double DEFAULT_X = 0.02;
     static final double DEFAULT_Y = 0.35;
@@ -20,7 +20,7 @@ final class RagnarockSettings {
     double scale = 1;
 
     void sanitize() {
-        if (chatFormat == null) chatFormat = CHAT_FORMAT;
+        if (chatFormat == null || chatFormat.equals("[Ragnarock] Strength gained: %STRENGTH%")) chatFormat = CHAT_FORMAT;
         if (partyFormat == null) partyFormat = PARTY_FORMAT;
         windowRadius = Double.isFinite(windowRadius) ? Math.clamp(windowRadius, 10, 60) : 30;
         x = Double.isFinite(x) ? Math.clamp(x, 0, 1) : DEFAULT_X;

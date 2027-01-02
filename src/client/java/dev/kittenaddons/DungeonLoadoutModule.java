@@ -18,12 +18,12 @@ final class DungeonLoadoutModule {
         if (!settings.enabled || player == null) return 0;
         var snapshot = snapshot(player);
         if (snapshot.isEmpty()) {
-            print("Equip the items you want to check before saving a reference.");
+            print(NotificationSettings.Notice.LOADOUT_EMPTY, "Equip the items you want to check before saving a reference.");
             return 0;
         }
         settings.saveReference(profile(player), snapshot);
         KittenAddonsClient.saveConfig();
-        print("Saved a reference for " + snapshot.size() + " occupied slots.");
+        print(NotificationSettings.Notice.LOADOUT_SAVED, "Saved a reference for " + snapshot.size() + " occupied slots.");
         return 1;
     }
 
@@ -33,12 +33,12 @@ final class DungeonLoadoutModule {
         if (!settings.enabled || player == null) return 0;
         var reference = settings.references.get(profile(player));
         if (reference == null || reference.isEmpty()) {
-            print("Save a reference for this profile first.");
+            print(NotificationSettings.Notice.LOADOUT_MISSING, "Save a reference for this profile first.");
             return 0;
         }
         var differences = DungeonLoadout.compare(reference, snapshot(player));
-        if (differences.isEmpty()) print("All " + reference.size() + " saved slots match.");
-        for (var difference : differences) print(difference.describe());
+        if (differences.isEmpty()) print(NotificationSettings.Notice.LOADOUT_MATCH, "All " + reference.size() + " saved slots match.");
+        for (var difference : differences) print(NotificationSettings.Notice.LOADOUT_DIFFERENCE, difference.describe());
         return 1;
     }
 
@@ -70,7 +70,7 @@ final class DungeonLoadoutModule {
         snapshot.put(slot, DungeonLoadout.Item.from(id, BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(), stack.getHoverName().getString()));
     }
 
-    private static void print(String message) {
-        Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(Component.literal("[Dungeon Loadout] " + message));
+    private static void print(NotificationSettings.Notice notice, String message) {
+        LocalNotifications.show(notice, message);
     }
 }

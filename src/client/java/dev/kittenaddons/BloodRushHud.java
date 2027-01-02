@@ -39,8 +39,8 @@ final class BloodRushHud {
         try {
             pose.translate(bounds.x(), bounds.y());
             pose.scale((float) settings.scale, (float) settings.scale);
-            graphics.text(font, display.main(), 0, 0, 0xFF000000 | settings.textColor, true);
-            graphics.text(font, display.detail(), 0, font.lineHeight, 0xFF000000 | settings.accentColor, true);
+            graphics.text(font, display.main(), 0, 0, 0xFF000000 | settings.textColor, KittenAddonsClient.config.hudText.shadow);
+            graphics.text(font, display.detail(), 0, font.lineHeight, 0xFF000000 | settings.accentColor, KittenAddonsClient.config.hudText.shadow);
         } finally { pose.popMatrix(); }
     }
 }

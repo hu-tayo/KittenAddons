@@ -173,7 +173,7 @@ public final class RagnarockTracker {
         buffUntil = completion.time() + BUFF;
         LOGGER.info("[Ragnarock] Lore: {} | Strength gained: {}", success.lore(), buffStrength);
         if (!settings().chatFormat.isBlank()) {
-            mc.gui.hud.getChat().addClientSystemMessage(RngMeterTracker.formatted(format(settings().chatFormat)));
+            LocalNotifications.showBody(format(settings().chatFormat));
         }
         long castNumber = ++nextCast;
         String command = Ragnarock.partyCommand(settings().partyFormat, buffStrength);
