@@ -54,6 +54,13 @@ class LividSprayRulesTest {
         assertFalse(LividSprayRules.inRange(Double.NaN));
     }
 
+    @Test void supportsNormalAndMasterModeFloorFive() {
+        assertTrue(AimLockRules.lividFloor(AimLockRules.floor("§7The Catacombs (F5)")));
+        assertTrue(AimLockRules.lividFloor(AimLockRules.floor("§7The Catacombs (M5)")));
+        assertFalse(AimLockRules.lividFloor(AimLockRules.floor("The Catacombs (F6)")));
+        assertFalse(AimLockRules.lividFloor(AimLockRules.floor("Dungeon Hub")));
+    }
+
     @Test void configOffByDefaultAndBounds() {
         var s = new AimLockRules.Settings();
         assertFalse(s.autoIceSpray);

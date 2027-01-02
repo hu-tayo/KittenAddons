@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -18,8 +19,8 @@ public final class LividSprayTracker {
 
     public static void clear() { world = null; clock.reset(); }
 
-    private static boolean inM5(Minecraft mc) {
-        if (!CombatTracker.active(mc) || !"M5".equals(AimLock.floor(mc))) {
+    private static boolean inLividFloor(Minecraft mc) {
+        if (!CombatTracker.active(mc) || !AimLockRules.lividFloor(AimLock.floor(mc))) {
             clear();
             return false;
         }
@@ -30,12 +31,12 @@ public final class LividSprayTracker {
     static void receive(Component message, boolean overlay) {
         if (overlay || !CombatText.strip(message.getString()).equals(
                 "[BOSS] Livid: Welcome, you've arrived right on time. I am Livid, the Master of Shadows.")) return;
-        if (inM5(Minecraft.getInstance())) clock.opening();
+        if (inLividFloor(Minecraft.getInstance())) clock.opening();
     }
 
     public static void serverTick() {
         var mc = Minecraft.getInstance();
-        if (mc.packetProcessor().isSameThread() && inM5(mc)) clock.serverTick();
+        if (mc.packetProcessor().isSameThread() && inLividFloor(mc)) clock.serverTick();
     }
 
     public static boolean isWand(ItemStack stack) {
@@ -53,34 +54,30 @@ public final class LividSprayTracker {
 
     // Record manual as well as automatic attempts, even if the server refuses a cast.
     public static void used(ItemStack stack) {
-        if (isWand(stack) && inM5(Minecraft.getInstance())) clock.used();
+        if (isWand(stack) && inLividFloor(Minecraft.getInstance())) clock.used();
     }
 
-    static void trySpray(Minecraft mc, LivingEntity livid, int ceiling, boolean holding) {
+    // AimLock has already confirmed the real Livid and checked the optional keybind.
+    static void trySpray(Minecraft mc, LivingEntity livid) {
         var s = KittenAddonsClient.config.aimLock;
-        if (!s.enabled || !s.livid || !s.autoIceSpray || s.sprayRequiresKey && !holding
-                || !inM5(mc) || !clock.ready(s.immunityTicks) || mc.gameMode == null
+        if (world != mc.level || !clock.ready(s.immunityTicks) || mc.gameMode == null
                 || mc.gui.screen() != null || mc.player.isUsingItem() || mc.gameMode.isDestroying()
-                || mc.options.keyUse.isDown() || mc.player.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS)
-                || !livid.isAlive() || livid.isRemoved()
-                || AimLockRules.lividCloneColor(livid.getName().getString()) != ceiling) return;
+                || mc.options.keyUse.isDown() || !livid.isAlive() || livid.isRemoved()) return;
         Vec3 direction = livid.getBoundingBox().getCenter().subtract(mc.player.getEyePosition());
         if (!LividSprayRules.inRange(direction.lengthSqr()) || direction.lengthSqr() < 1e-8) return;
         var inventory = mc.player.getInventory();
-        int weapon = s.mainWeaponSlot - 1, wand = -1;
+        ItemStack wand = mc.player.getMainHandItem();
+        int weapon = s.mainWeaponSlot - 1;
         if (inventory.getItem(weapon).isEmpty() || isWand(inventory.getItem(weapon))) return;
-        for (int slot = 0; slot < 9; slot++) if (isWand(inventory.getItem(slot))) { wand = slot; break; }
-        if (wand < 0 || mc.player.getCooldowns().isOnCooldown(inventory.getItem(wand))) return;
+        if (!isWand(wand) || mc.player.getCooldowns().isOnCooldown(wand)) return;
         var rot = AimLockRules.rotation(direction.x, direction.y, direction.z);
         mc.player.setYRot(mc.player.getYRot() + net.minecraft.util.Mth.wrapDegrees((float)rot[0] - mc.player.getYRot()));
         mc.player.setXRot((float)rot[1]);
-        clock.used();
-        inventory.setSelectedSlot(wand);
-        try {
-            mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
-        } finally {
-            inventory.setSelectedSlot(weapon);
-            ((GameModeSlotAccessor) mc.gameMode).kittenAddons$syncSelectedSlot();
-        }
+        // Send the aim before item use because the regular movement update runs later in the tick.
+        mc.player.connection.send(new ServerboundMovePlayerPacket.Rot(
+                mc.player.getYRot(), mc.player.getXRot(), mc.player.onGround(), mc.player.horizontalCollision));
+        mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+        inventory.setSelectedSlot(weapon);
+        ((GameModeSlotAccessor) mc.gameMode).kittenAddons$syncSelectedSlot();
     }
 }

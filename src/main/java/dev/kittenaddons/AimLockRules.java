@@ -23,6 +23,10 @@ final class AimLockRules {
         return m.find() ? m.group(1).toUpperCase(Locale.ROOT) : null;
     }
 
+    static boolean lividFloor(String floor) {
+        return "F5".equals(floor) || "M5".equals(floor);
+    }
+
     static boolean minibossName(String text) {
         return MINI.matcher(CombatText.strip(text)).matches() || CombatText.mini(text) != null;
     }

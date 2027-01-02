@@ -25,7 +25,7 @@ All 17 modules from both development histories are retained. The new Codex modul
 | Blood Rush Counter | Wither/blood-door progress HUD. |
 | Ragnarock | Strength and buff timer, plus optional nearby damage and hit totals per ten-second cast window (teammates can contribute). |
 | Miniboss Health HUD | Nearby displayed miniboss health. |
-| Aim Lock | Existing optional miniboss and real M5 Livid aim lock, including M5 Auto Ice Spray settings. These automate aim or casting and may violate server rules; disabled by default. |
+| Aim Lock | Optional miniboss and real F5/M5 Livid aim lock, including Auto Ice Spray settings. These automate aim or casting and may violate server rules; disabled by default. |
 | Gyro Addons | Estimated range, count and highlights. |
 | ESP | Optional F4/M4 Spirit Animal boxes, including through-block mode; server-rule risk. |
 | Item Ability Cooldowns | Estimates cooldowns from observed uses and listed durations. |
@@ -147,11 +147,11 @@ General → Visual QoL → Auto close menus: independent Auto Close Loadout and 
 
 ### 2.4.3 additions
 
-Dungeons → Aim Lock (disabled by default). Hold G (rebindable) to acquire a named miniboss near the crosshair or track the ceiling-colour matched real Livid on M5. Release to unlock. The controller only changes view rotation; attacks remain manual. A clear ray to an exposed portion of the target hitbox is preferred, but server beam collision may differ. Automated view rotation may violate Hypixel rules.
+Dungeons → Aim Lock (disabled by default). Hold G (rebindable) to acquire a named miniboss near the crosshair or track the ceiling-colour matched real Livid on F5 and M5. Release to unlock. The controller only changes view rotation; attacks remain manual. A clear ray to an exposed portion of the target hitbox is preferred, but server beam collision may differ. Automated view rotation may violate Hypixel rules.
 
 ### 2.4.4 additions
 
-Aim Lock → M5 Auto Ice Spray: optional automatic Ice Spray against a confirmed real Livid after the opening immunity timer. Put the wand in a hotbar slot and set the return weapon slot (1–9). The feature is disabled by default; optionally require the aim-lock key. Uses the observed negative-ID server ping tick signal documented by Devonian (340 ticks by default, from the opening dialogue; configurable 200–600), a seven-block ability range and a five-second cooldown. Unknown fight start or ambiguous clone identity suppresses casts. Automatic gameplay may violate Hypixel rules.
+Aim Lock → F5/M5 Auto Ice Spray: select the Ice Spray Wand and set the main weapon slot (1–9). After the opening immunity and once the real Livid is in range, the mod aims the spray and switches to that slot as soon as it sends the cast. The feature is disabled by default and can require the aim-lock key. It uses the observed negative-ID server ping tick signal documented by Devonian (340 ticks by default, from the opening dialogue, configurable from 200 to 600), a seven-block ability range and a five-second cooldown. Unknown fight start or ambiguous clone identity suppresses casts. Automatic gameplay may violate Hypixel rules.
 
 ### Local chat and HUD customization (2.5.5)
 
