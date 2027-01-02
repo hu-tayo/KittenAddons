@@ -34,4 +34,27 @@ class MenuAutoCloseTest {
         assertFalse(MenuAutoClose.equipped(LOADOUT, "Dungeon Build", List.of("Armor: Equipped Dragon Armor", "Click to equip!")));
         assertFalse(MenuAutoClose.equipped(WARDROBE, "Slot 2: Ready", List.of()));
     }
+
+    @Test void loadoutChatMatchesScreenshotButNotPowerChanges() {
+        assertTrue(MenuAutoClose.loadoutConfirmation("§aYou equipped Loadout 2!", "§bLoadout 2"));
+        assertTrue(MenuAutoClose.loadoutConfirmation("You equipped Loadout 1!", "Loadout 1: Mage"));
+        assertFalse(MenuAutoClose.loadoutConfirmation("You equipped SIGHTED!", "Loadout 2"));
+        assertFalse(MenuAutoClose.loadoutConfirmation("You equipped SILKY!", "Loadout 2"));
+        assertFalse(MenuAutoClose.loadoutConfirmation("You equipped FORT!", "Loadout 2"));
+        assertFalse(MenuAutoClose.loadoutConfirmation("You equipped BIZARRE!", "Loadout 2"));
+        assertFalse(MenuAutoClose.loadoutConfirmation("You equipped Loadout 1!", "Loadout 2"));
+        assertFalse(MenuAutoClose.loadoutConfirmation("[VIP] Test: You equipped Loadout 2!", "Loadout 2"));
+        assertFalse(MenuAutoClose.loadoutConfirmation("You equipped Loadout 20!", "Loadout 2"));
+        assertTrue(MenuAutoClose.loadoutConfirmation("You equipped Dungeon Build!", "Dungeon Build"));
+    }
+
+    @Test void numberedLoadoutWithoutClickLoreCanWaitForConfirmation() {
+        assertTrue(MenuAutoClose.selectable(LOADOUT, "Loadout 2", List.of()));
+        assertTrue(MenuAutoClose.selectable(LOADOUT, "Loadout 2", List.of("Magical Power: 1300")));
+        assertFalse(MenuAutoClose.selectable(LOADOUT, "Loadout 2: Equipped", List.of()));
+        assertFalse(MenuAutoClose.selectable(LOADOUT, "Loadout 3", List.of("Right-click to edit!")));
+        assertEquals(2, MenuAutoClose.slotNumber(LOADOUT, "Loadout 2: Mage"));
+        assertEquals(9, MenuAutoClose.slotNumber(WARDROBE, "Slot 9: Equipped"));
+        assertEquals(-1, MenuAutoClose.slotNumber(WARDROBE, "Next Page"));
+    }
 }
