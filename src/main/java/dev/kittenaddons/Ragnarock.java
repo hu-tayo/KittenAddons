@@ -10,6 +10,7 @@ final class Ragnarock {
             "(?iU)^(?:[❁\\p{Co}]\\s*)?Strength:\\s*\\+?([0-9][0-9,]*(?:\\.[0-9]+)?)(?=\\s|\\(|$)");
     private static final Pattern COUNTDOWN = Pattern.compile("(?iU)\\bCASTING\\s+IN\\s+[123]s\\b");
     private static final Pattern CASTING = Pattern.compile("(?iU)\\bCASTING\\b(?!\\s+IN\\b)");
+    private static final Pattern CANCELLED = Pattern.compile("(?iU)\\bCANCELL?ED\\b");
 
     private Ragnarock() {}
 
@@ -46,10 +47,12 @@ final class Ragnarock {
 
     static final class CastState {
         static final long WINDOW = 6_000;
-        private enum Phase { IDLE, WAITING, COUNTDOWN }
+        private static final long ACTION_BAR_GAP = 1_000;
+        private enum Phase { IDLE, WAITING, COUNTDOWN, GAP }
 
         private Phase phase = Phase.IDLE;
         private long clickedAt;
+        private long gapStarted;
 
         void rightClick(long now) {
             clickedAt = now;
@@ -60,7 +63,9 @@ final class Ragnarock {
 
         boolean active() { return phase != Phase.IDLE; }
 
-        boolean expired(long now) { return now - clickedAt > WINDOW; }
+        boolean expired(long now) {
+            return now - clickedAt > WINDOW || (phase == Phase.GAP && now - gapStarted > ACTION_BAR_GAP);
+        }
 
         boolean actionBar(String message, long now) {
             if (phase == Phase.IDLE) return false;
@@ -69,13 +74,21 @@ final class Ragnarock {
                 return false;
             }
             String line = RngMeterParser.strip(message);
-            if (COUNTDOWN.matcher(line).find()) {
+            if (CANCELLED.matcher(line).find()) {
+                cancel();
+            } else if (COUNTDOWN.matcher(line).find()) {
                 phase = Phase.COUNTDOWN;
-                return false;
+            } else if (phase == Phase.COUNTDOWN || phase == Phase.GAP) {
+                if (CASTING.matcher(line).find()) {
+                    cancel();
+                    return true;
+                }
+                if (phase == Phase.COUNTDOWN) {
+                    gapStarted = now;
+                    phase = Phase.GAP;
+                }
             }
-            if (phase == Phase.WAITING) return false;
-            cancel();
-            return CASTING.matcher(line).find();
+            return false;
         }
     }
 

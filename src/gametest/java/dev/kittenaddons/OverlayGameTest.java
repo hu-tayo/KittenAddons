@@ -473,6 +473,9 @@ public final class OverlayGameTest implements FabricClientGameTest {
                     RagnarockTracker.use(mc);
                     connection.setActionBarText(new net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket(
                             Component.literal("§a250/250❤   §lCASTING IN 3s")));
+                    connection.setActionBarText(new net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket(
+                            Component.literal("§a250/250❤   §b600/600")));
+                    inventory.setItem(slot, new ItemStack(Items.IRON_SWORD));
                     connection.handleSystemChat(new ClientboundSystemChatPacket(completion, true));
                     RagnarockTracker.tick(mc);
                     check(overlayRewritten.get(), "Ragnarock test did not rewrite the displayed overlay");

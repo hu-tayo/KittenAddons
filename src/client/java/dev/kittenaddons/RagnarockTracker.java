@@ -3,6 +3,7 @@ package dev.kittenaddons;
 import java.util.Locale;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -16,7 +17,7 @@ public final class RagnarockTracker {
     private static final long BUFF = 10_000;
     private static final Ragnarock.CastState CHANNEL = new Ragnarock.CastState();
     private static final Ragnarock.PartyRateLimit PARTY_RATE = new Ragnarock.PartyRateLimit();
-    private record Cast(LocalPlayer player, int slot, String lore, Long strength) {}
+    private record Cast(LocalPlayer player, ClientLevel level, String lore, Long strength) {}
     private record Completion(Cast cast, long time) {}
 
     private static Cast cast;
@@ -83,7 +84,7 @@ public final class RagnarockTracker {
                 break;
             }
         }
-        cast = new Cast(mc.player, mc.player.getInventory().getSelectedSlot(), loreLine, gained);
+        cast = new Cast(mc.player, mc.level, loreLine, gained);
         CHANNEL.rightClick(now);
         health = mc.player.getHealth();
     }
@@ -147,9 +148,8 @@ public final class RagnarockTracker {
     private static boolean checkChannel(Minecraft mc) {
         if (cast == null) return false;
         var player = mc.player;
-        if (player != cast.player() || !player.isAlive() || player.getInventory().getSelectedSlot() != cast.slot()
-                || !isRagnarock(player.getMainHandItem())) {
-            cancel("player or held weapon changed");
+        if (player != cast.player() || mc.level != cast.level() || !player.isAlive()) {
+            cancel("player or world changed");
             return false;
         }
         health(player.getHealth());

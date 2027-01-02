@@ -69,13 +69,35 @@ class RagnarockTest {
     }
 
     @Test
-    void interruptedCountdownCannotComplete() {
+    void sustainedGapInterruptsCountdown() {
         var cast = new Ragnarock.CastState();
         cast.rightClick(1_000);
         assertFalse(cast.actionBar("CASTING IN 3s", 1_200));
         assertFalse(cast.actionBar("§a150/150❤", 1_400));
         assertFalse(cast.actionBar("CASTING IN 1s", 3_200));
         assertFalse(cast.actionBar("CASTING", 4_200));
+    }
+
+    @Test
+    void toleratesBriefOverlaysDuringCountdownAndBeforeConfirmation() {
+        var cast = new Ragnarock.CastState();
+        cast.rightClick(1_000);
+        assertFalse(cast.actionBar("CASTING IN 3s", 1_300));
+        assertFalse(cast.actionBar("§a150/150❤", 1_650));
+        assertFalse(cast.actionBar("CASTING IN 2s", 2_300));
+        assertFalse(cast.actionBar("CASTING IN 1s", 3_300));
+        assertFalse(cast.actionBar("", 3_700));
+        assertTrue(cast.actionBar("CASTING", 4_600));
+        assertFalse(cast.actionBar("CASTING", 4_700));
+    }
+
+    @Test
+    void explicitCancellationCannotCompleteEvenWithinTheGracePeriod() {
+        var cast = new Ragnarock.CastState();
+        cast.rightClick(1_000);
+        assertFalse(cast.actionBar("CASTING IN 1s", 3_300));
+        assertFalse(cast.actionBar("§a150/150❤   §c§lCANCELLED", 3_700));
+        assertFalse(cast.actionBar("CASTING", 4_100));
     }
 
     @Test
