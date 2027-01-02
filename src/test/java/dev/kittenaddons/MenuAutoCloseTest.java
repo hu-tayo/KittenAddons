@@ -8,8 +8,13 @@ import static dev.kittenaddons.MenuAutoClose.Menu.*;
 class MenuAutoCloseTest {
     @Test void recognizesOnlyMainMenus() {
         assertEquals(LOADOUT, MenuAutoClose.menu("§8Loadouts"));
+        assertEquals(LOADOUT, MenuAutoClose.menu("§8(1/3) Loadouts"));
+        assertEquals(LOADOUT, MenuAutoClose.menu("(2/3) Loadouts"));
+        assertEquals(WARDROBE, MenuAutoClose.menu("§8(1/3) Armor Sets"));
         assertEquals(WARDROBE, MenuAutoClose.menu("Wardrobe (2/3)"));
         assertNull(MenuAutoClose.menu("Edit Loadout"));
+        assertNull(MenuAutoClose.menu("(1/3) Edit Loadout"));
+        assertNull(MenuAutoClose.menu("(1/3) Equipment Sets"));
         assertNull(MenuAutoClose.menu("Select Wardrobe Slot"));
         assertNull(MenuAutoClose.menu("Equipment Wardrobe"));
     }

@@ -13,9 +13,10 @@ public final class MenuAutoClose {
     }
 
     public static Menu menu(String title) {
-        String text = normalize(title);
+        // Hypixel puts the page before the current menu titles.
+        String text = normalize(title).replaceFirst("^\\([0-9]+/[0-9]+\\) ", "");
         if (text.matches("loadouts?( \\([0-9]+/[0-9]+\\))?")) return Menu.LOADOUT;
-        if (text.matches("(armor )?wardrobe( \\([0-9]+/[0-9]+\\))?")) return Menu.WARDROBE;
+        if (text.matches("(armor sets|(armor )?wardrobe)( \\([0-9]+/[0-9]+\\))?")) return Menu.WARDROBE;
         return null;
     }
 

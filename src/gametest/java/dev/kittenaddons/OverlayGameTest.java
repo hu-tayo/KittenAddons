@@ -9,10 +9,12 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -21,6 +23,13 @@ import org.lwjgl.glfw.GLFW;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
@@ -435,57 +444,54 @@ public final class OverlayGameTest implements FabricClientGameTest {
                         net.minecraft.client.multiplayer.ServerData.Type.OTHER));
                 try {
                     config.visualQolModuleEnabled = config.autoCloseLoadout = config.autoCloseWardrobe = true;
-                    var inv = new net.minecraft.world.SimpleContainer(27);
-                    inv.setItem(0, rngItem("Loadout 2"));
-                    var menu = net.minecraft.world.inventory.ChestMenu.threeRows(99, mc.player.getInventory(), inv);
-                    var screen = new net.minecraft.client.gui.screens.inventory.ContainerScreen(menu, mc.player.getInventory(), Component.literal("Loadouts"));
-                    mc.player.containerMenu = menu;
-                    mc.gui.setScreen(screen);
-                    MenuAutoCloseTracker.clicked(screen, menu.getSlot(0), 0, net.minecraft.world.inventory.ContainerInput.PICKUP);
-                    ClientReceiveMessageEvents.GAME.invoker().onReceiveGameMessage(Component.literal("You equipped SIGHTED!"), false);
-                    MenuAutoCloseTracker.tick(mc);
-                    check(mc.gui.screen() == null, "Named power loadout confirmation did not close");
-                    mc.player.containerMenu = menu;
-                    mc.gui.setScreen(screen);
-                    MenuAutoCloseTracker.clicked(screen, menu.getSlot(0), 0, net.minecraft.world.inventory.ContainerInput.PICKUP);
-                    ClientReceiveMessageEvents.GAME.invoker().onReceiveGameMessage(Component.literal("You equipped Loadout 1!"), false);
+                    var loadouts = new SimpleContainer(54);
+                    var menu = ChestMenu.sixRows(99, mc.player.getInventory(), loadouts);
+                    for (String power : List.of("SIGHTED", "SILKY", "FORT", "BIZARRE")) {
+                        loadouts.setItem(15, rngItem("Loadout 2", "Left-click to equip!", "Right-click to edit!"));
+                        var screen = openMenuTestScreen(mc, menu, "(1/3) Loadouts");
+                        screen.clickSlot(15);
+                        connection.handleSystemChat(new ClientboundSystemChatPacket(Component.literal("You equipped " + power + "!"), false));
+                        MenuAutoCloseTracker.tick(mc);
+                        check(mc.gui.screen() == null, "Named power confirmation did not close for " + power);
+                    }
+                    loadouts.setItem(15, rngItem("Loadout 2", "Left-click to equip!", "Right-click to edit!"));
+                    var screen = openMenuTestScreen(mc, menu, "(1/3) Loadouts");
+                    screen.clickSlot(15);
+                    connection.handleSystemChat(new ClientboundSystemChatPacket(Component.literal("You equipped Loadout 1!"), false));
                     MenuAutoCloseTracker.tick(mc);
                     check(mc.gui.screen() == screen, "Closed on a different loadout");
-                    ClientReceiveMessageEvents.GAME.invoker().onReceiveGameMessage(Component.literal("You equipped Loadout 2!"), false);
+                    connection.handleSystemChat(new ClientboundSystemChatPacket(Component.literal("You equipped Loadout 2!"), false));
                     MenuAutoCloseTracker.tick(mc);
                     check(mc.gui.screen() == null, "Matching loadout chat did not close the menu");
 
-                    var wardrobe = new net.minecraft.world.SimpleContainer(27);
-                    wardrobe.setItem(0, rngItem("Slot 2: Ready"));
-                    wardrobe.setItem(1, rngItem("Slot 3: Ready"));
-                    var armorMenu = net.minecraft.world.inventory.ChestMenu.threeRows(98, mc.player.getInventory(), wardrobe);
-                    var wardrobeScreen = new net.minecraft.client.gui.screens.inventory.ContainerScreen(armorMenu, mc.player.getInventory(), Component.literal("Wardrobe (1/2)"));
-                    mc.player.containerMenu = armorMenu;
-                    mc.gui.setScreen(wardrobeScreen);
-                    MenuAutoCloseTracker.clicked(wardrobeScreen, armorMenu.getSlot(0), 0, net.minecraft.world.inventory.ContainerInput.PICKUP);
-                    MenuAutoCloseTracker.serverSlot(98, 1, rngItem("Slot 3: Equipped"));
+                    var wardrobe = new SimpleContainer(54);
+                    wardrobe.setItem(37, rngItem("Slot 2: Ready"));
+                    wardrobe.setItem(38, rngItem("Slot 3: Ready"));
+                    var armorMenu = ChestMenu.sixRows(98, mc.player.getInventory(), wardrobe);
+                    var wardrobeScreen = openMenuTestScreen(mc, armorMenu, "(1/3) Armor Sets");
+                    wardrobeScreen.clickSlot(37);
+                    connection.handleContainerSetSlot(new ClientboundContainerSetSlotPacket(98, 1, 38, rngItem("Slot 3: Equipped")));
                     MenuAutoCloseTracker.tick(mc);
                     check(mc.gui.screen() == wardrobeScreen, "Closed on another wardrobe slot");
-                    MenuAutoCloseTracker.serverSlot(98, 0, rngItem("Slot 2: Equipped"));
+                    connection.handleContainerSetSlot(new ClientboundContainerSetSlotPacket(98, 2, 37, rngItem("Slot 2: Equipped")));
                     MenuAutoCloseTracker.tick(mc);
                     check(mc.gui.screen() == null, "Matching wardrobe slot update did not close");
 
-                    // No click -> chat and wardrobe packets cannot close the next screen.
-                    mc.player.containerMenu = armorMenu;
-                    mc.gui.setScreen(wardrobeScreen);
-                    MenuAutoCloseTracker.serverSlot(98, 0, rngItem("Slot 2: Equipped"));
+                    wardrobeScreen = openMenuTestScreen(mc, armorMenu, "(1/3) Armor Sets");
+                    connection.handleContainerSetSlot(new ClientboundContainerSetSlotPacket(98, 3, 37, rngItem("Slot 2: Equipped")));
                     MenuAutoCloseTracker.tick(mc);
                     check(mc.gui.screen() == wardrobeScreen, "Unsolicited update closed wardrobe");
-                    // Silent wardrobe fallback: a newly equipped armor piece after a
-                    // valid manual click, not an arbitrary chat or unrelated slot packet.
-                    var oldHelmet = mc.player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).copy();
+
+                    var oldHelmet = mc.player.getItemBySlot(EquipmentSlot.HEAD).copy();
                     try {
-                        MenuAutoCloseTracker.clicked(wardrobeScreen, armorMenu.getSlot(0), 0, net.minecraft.world.inventory.ContainerInput.PICKUP);
-                        mc.player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
+                        connection.handleContainerSetSlot(new ClientboundContainerSetSlotPacket(98, 4, 37, rngItem("Slot 2: Ready")));
+                        wardrobeScreen.clickSlot(37);
+                        connection.handleContainerSetSlot(new ClientboundContainerSetSlotPacket(0, 1,
+                                InventoryMenu.ARMOR_SLOT_START, new ItemStack(Items.DIAMOND_HELMET)));
                         MenuAutoCloseTracker.tick(mc);
                         check(mc.gui.screen() == null, "Silent wardrobe armor change did not close");
                     } finally {
-                        mc.player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, oldHelmet);
+                        mc.player.setItemSlot(EquipmentSlot.HEAD, oldHelmet);
                     }
 
                 } finally { field.set(connection, oldServer); }
@@ -499,6 +505,27 @@ public final class OverlayGameTest implements FabricClientGameTest {
                 mc.gui.setScreen(null);
             }
         });
+    }
+
+    private static MenuTestScreen openMenuTestScreen(Minecraft mc, ChestMenu menu, String title) {
+        var screen = new MenuTestScreen(menu, mc.player.getInventory(), title);
+        menu.setCarried(ItemStack.EMPTY);
+        mc.player.containerMenu = menu;
+        mc.gui.setScreen(screen);
+        return screen;
+    }
+
+    private static final class MenuTestScreen extends ContainerScreen {
+        MenuTestScreen(ChestMenu menu, Inventory inventory, String title) {
+            super(menu, inventory, Component.literal(title));
+        }
+
+        void clickSlot(int index) {
+            var slot = getMenu().getSlot(index);
+            var click = new MouseButtonEvent(leftPos + slot.x + 8, topPos + slot.y + 8, new MouseButtonInfo(0, 0));
+            mouseClicked(click, false);
+            mouseReleased(click);
+        }
     }
 
     private static void testCatEars(ClientGameTestContext context, TestSingleplayerContext world) {
