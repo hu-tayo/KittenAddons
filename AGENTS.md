@@ -34,3 +34,4 @@ Classes are under `src/client/java/dev/kittenaddons` or `src/main/java/dev/kitte
 - Visual only: no automatic clicks, casts, or movement.
 - Keep changes minimal and follow existing code style.
 - Run the build after changes.
+- After each tested update, push to `main` and publish a versioned GitHub release with the installable jar.
