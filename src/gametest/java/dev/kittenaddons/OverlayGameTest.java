@@ -444,7 +444,10 @@ public final class OverlayGameTest implements FabricClientGameTest {
                     MenuAutoCloseTracker.clicked(screen, menu.getSlot(0), 0, net.minecraft.world.inventory.ContainerInput.PICKUP);
                     ClientReceiveMessageEvents.GAME.invoker().onReceiveGameMessage(Component.literal("You equipped SIGHTED!"), false);
                     MenuAutoCloseTracker.tick(mc);
-                    check(mc.gui.screen() == screen, "Closed on unrelated power confirmation");
+                    check(mc.gui.screen() == null, "Named power loadout confirmation did not close");
+                    mc.player.containerMenu = menu;
+                    mc.gui.setScreen(screen);
+                    MenuAutoCloseTracker.clicked(screen, menu.getSlot(0), 0, net.minecraft.world.inventory.ContainerInput.PICKUP);
                     ClientReceiveMessageEvents.GAME.invoker().onReceiveGameMessage(Component.literal("You equipped Loadout 1!"), false);
                     MenuAutoCloseTracker.tick(mc);
                     check(mc.gui.screen() == screen, "Closed on a different loadout");
