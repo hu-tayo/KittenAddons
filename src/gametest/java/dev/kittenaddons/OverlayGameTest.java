@@ -423,10 +423,86 @@ public final class OverlayGameTest implements FabricClientGameTest {
             context.waitForScreen(null);
             testMenuAutoClose(context);
             testRngIntegration(context);
+            testRagnarockOutsideDungeons(context);
             testHudCommands(context);
             testCatEars(context, world);
             testBloodRushIntegration(context, world);
         }
+    }
+
+    private static void testRagnarockOutsideDungeons(ClientGameTestContext context) {
+        var completion = Component.literal("§a250/250❤   §lCASTING   §b600/600 (Ragnarock overlay fixture)");
+        var overlayRewritten = new java.util.concurrent.atomic.AtomicBoolean();
+        ClientReceiveMessageEvents.MODIFY_GAME.register((message, overlay) -> {
+            if (!overlay || !message.equals(completion)) return message;
+            overlayRewritten.set(true);
+            return Component.literal("250/250❤   600/600");
+        });
+        context.runOnClient(mc -> {
+            var connection = mc.getConnection();
+            var config = KittenAddonsClient.config;
+            var previousSettings = config.ragnarock;
+            var inventory = mc.player.getInventory();
+            int slot = inventory.getSelectedSlot();
+            var previousItem = inventory.getItem(slot);
+            var board = mc.level.getScoreboard();
+            var sidebar = net.minecraft.world.scores.DisplaySlot.SIDEBAR;
+            var previousObjective = board.getDisplayObjective(sidebar);
+            var hub = board.addObjective("rag_hub", net.minecraft.world.scores.criteria.ObjectiveCriteria.DUMMY,
+                    Component.literal("SKYBLOCK"), net.minecraft.world.scores.criteria.ObjectiveCriteria.RenderType.INTEGER, false, null);
+            board.getOrCreatePlayerScore(net.minecraft.world.scores.ScoreHolder.forNameOnly("Area: Hub"), hub).set(1);
+            board.setDisplayObjective(sidebar, hub);
+            try {
+                var serverData = net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl.class.getDeclaredField("serverData");
+                serverData.setAccessible(true);
+                Object previousServer = serverData.get(connection);
+                serverData.set(connection, new net.minecraft.client.multiplayer.ServerData("Hub test", "mc.hypixel.net",
+                        net.minecraft.client.multiplayer.ServerData.Type.OTHER));
+                try {
+                    RagnarockTracker.clear();
+                    config.ragnarock = new RagnarockSettings();
+                    config.ragnarock.partyChat = false;
+                    config.ragnarock.hud = true;
+                    ItemStack sword = new ItemStack(Items.GOLDEN_SWORD);
+                    var tag = new CompoundTag();
+                    tag.putString("id", "RAGNAROCK_AXE");
+                    sword.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+                    sword.set(DataComponents.LORE, new ItemLore(List.of(Component.literal("Strength: +250"))));
+                    inventory.setItem(slot, sword);
+
+                    RagnarockTracker.use(mc);
+                    connection.setActionBarText(new net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket(
+                            Component.literal("§a250/250❤   §lCASTING IN 3s")));
+                    connection.handleSystemChat(new ClientboundSystemChatPacket(completion, true));
+                    RagnarockTracker.tick(mc);
+                    check(overlayRewritten.get(), "Ragnarock test did not rewrite the displayed overlay");
+                    check(RagnarockTracker.hudText() != null && RagnarockTracker.hudText().startsWith("Rag: +375"),
+                            "Ragnarock did not start its buff timer in the Hub");
+                    check(chatContains(mc, "Strength gained: 375"), "Ragnarock did not report Strength in the Hub");
+                    RagnarockWindowTracker.tick(mc, net.minecraft.util.Util.getMillis() + 10_000);
+                    check(chatContains(mc, "Rag window: no damage recorded"), "Ragnarock did not report the window in the Hub");
+                } finally {
+                    RagnarockTracker.clear();
+                    serverData.set(connection, previousServer);
+                }
+            } catch (ReflectiveOperationException ex) {
+                throw new AssertionError("Ragnarock Hub test failed", ex);
+            } finally {
+                config.ragnarock = previousSettings;
+                inventory.setItem(slot, previousItem);
+                board.setDisplayObjective(sidebar, previousObjective);
+                board.removeObjective(hub);
+            }
+        });
+    }
+
+    private static boolean chatContains(Minecraft mc, String text) throws ReflectiveOperationException {
+        var chat = mc.gui.hud.getChat();
+        var field = chat.getClass().getDeclaredField("allMessages");
+        field.setAccessible(true);
+        return ((List<?>) field.get(chat)).stream()
+                .anyMatch(message -> message instanceof net.minecraft.client.multiplayer.chat.GuiMessage line
+                        && line.content().getString().contains(text));
     }
 
     private static void testMenuAutoClose(ClientGameTestContext context) {

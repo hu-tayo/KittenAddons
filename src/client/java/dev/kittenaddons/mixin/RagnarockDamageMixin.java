@@ -3,7 +3,6 @@ package dev.kittenaddons.mixin;
 import dev.kittenaddons.RagnarockTracker;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
-import net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetHealthPacket;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -20,10 +19,5 @@ public abstract class RagnarockDamageMixin {
     @Inject(method = "handleSetHealth", at = @At("TAIL"))
     private void kittenAddons$ragnarockHealth(ClientboundSetHealthPacket packet, CallbackInfo ci) {
         RagnarockTracker.health(packet.getHealth());
-    }
-
-    @Inject(method = "setActionBarText", at = @At("TAIL"))
-    private void kittenAddons$ragnarockActionBar(ClientboundSetActionBarTextPacket packet, CallbackInfo ci) {
-        RagnarockTracker.actionBar(packet.text());
     }
 }

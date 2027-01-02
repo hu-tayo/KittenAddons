@@ -159,7 +159,7 @@ final class Modules {
         add(action("Clear session stats", "Clear the current profile's session totals.",
                 screen -> { if (c.dungeonSessionStats) { DungeonSessionStatsModule.clearProfile(); screen.onClose(); } }));
         var rag = c.ragnarock;
-        module("Ragnarock", "Track the Ragnarock weapon’s Strength buff", "Dungeons", () -> rag.enabled, v -> {
+        module("Ragnarock", "Track the Ragnarock weapon’s Strength buff across SkyBlock", "Dungeons", () -> rag.enabled, v -> {
             rag.enabled = v;
             if (!v) RagnarockTracker.clear();
         });

@@ -98,9 +98,7 @@ public final class RagnarockTracker {
     }
 
     private static void receiveGame(Component message, boolean overlay) {
-        if (overlay) {
-            actionBar(message);
-        } else if (onHypixel(Minecraft.getInstance())) {
+        if (!overlay && onHypixel(Minecraft.getInstance())) {
             logChat(message, "system chat");
             if (cast != null && Ragnarock.rejected(message.getString())) cancel("server rejected the cast");
         }

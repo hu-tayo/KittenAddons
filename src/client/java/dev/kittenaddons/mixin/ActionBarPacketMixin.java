@@ -3,6 +3,7 @@ package dev.kittenaddons.mixin;
 import dev.kittenaddons.CastsHud;
 import dev.kittenaddons.CombatTracker;
 import dev.kittenaddons.MenuAutoCloseTracker;
+import dev.kittenaddons.RagnarockTracker;
 import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
 import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
 import net.minecraft.client.Minecraft;
@@ -32,6 +33,7 @@ public abstract class ActionBarPacketMixin {
         if (Minecraft.getInstance().packetProcessor().isSameThread()) {
             CastsHud.receive(packet.text());
             CombatTracker.actionBar(packet.text());
+            RagnarockTracker.actionBar(packet.text());
         }
     }
 
@@ -40,6 +42,7 @@ public abstract class ActionBarPacketMixin {
         if (packet.overlay() && Minecraft.getInstance().packetProcessor().isSameThread()) {
             CastsHud.receive(packet.content());
             CombatTracker.actionBar(packet.content());
+            RagnarockTracker.actionBar(packet.content());
         }
     }
 }
